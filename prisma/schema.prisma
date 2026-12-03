@@ -1,0 +1,878 @@
+// CalculaCO — esquema de base de datos (PostgreSQL + Prisma)
+// Convenciones:
+// - Dinero en Decimal(18,2) salvo que se indique otra precisión.
+// - Fechas de vigencia de parámetros legales en `validFrom` / `validTo`.
+// - Contenido editorial usa borrado lógico (`deletedAt`) para conservar historial.
+// - Los borrados físicos se reservan a registros de sistema y se declaran en `docs/DATABASE.md`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INVITED
+}
+
+enum CategoryKind {
+  CALCULATOR
+  BLOG
+}
+
+enum CalculatorStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ArticleStatus {
+  DRAFT
+  GENERATING
+  PENDING_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ParamUnit {
+  COP
+  PERCENT
+  NUMBER
+  DAYS
+  HOURS
+  UVT
+  DATE
+  TEXT
+}
+
+enum LegalParameterStatus {
+  VERIFIED
+  PENDING_REVIEW
+  DEPRECATED
+}
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+  FOOTER_LEGAL
+  MOBILE
+}
+
+enum RedirectType {
+  PERMANENT_301
+  TEMPORARY_302
+}
+
+enum AIJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AIJobKind {
+  ARTICLE_IDEAS
+  ARTICLE_TITLES
+  ARTICLE_OUTLINE
+  ARTICLE_FULL
+  META_DESCRIPTION
+  EXCERPT
+  FAQ
+  INTERNAL_LINKS
+  REWRITE_PARAGRAPH
+  PROOFREAD
+  CATEGORY_DESCRIPTION
+  CALCULATOR_DOC
+  REFRESH_DRAFT
+}
+
+enum ContactMessageType {
+  CONTACT
+  SUGGESTION
+  ERROR_REPORT
+  DATA_CORRECTION
+}
+
+enum ContactMessageStatus {
+  NEW
+  IN_REVIEW
+  RESOLVED
+  SPAM
+}
+
+enum BackupKind {
+  DATABASE
+  MEDIA
+  FULL
+}
+
+enum BackupStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Identidad, autenticación y RBAC
+// ---------------------------------------------------------------------------
+
+model User {
+  id               String     @id @default(cuid())
+  name             String
+  email            String     @unique
+  emailVerified    DateTime?
+  image            String?
+  passwordHash     String?
+  status           UserStatus @default(ACTIVE)
+  twoFactorEnabled Boolean    @default(false)
+  // Secreto TOTP cifrado con AES-256-GCM (lib/crypto.ts). Nunca en texto plano.
+  twoFactorSecret  String?
+  // Códigos de recuperación hasheados (bcrypt) en formato JSON array.
+  recoveryCodes    Json?
+  failedLoginCount Int        @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  roles          UserRole[]
+  sessions       Session[]
+  accounts       Account[]
+  resetTokens    PasswordResetToken[]
+  articles       Article[]             @relation("ArticleAuthor")
+  revisions      ArticleRevision[]
+  media          Media[]
+  auditLogs      AuditLog[]
+  backups        BackupRecord[]
+  createdAiJobs  AIJob[]               @relation("AIJobCreator")
+  approvedArticles Article[]           @relation("ArticleApprover")
+
+  @@index([status])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  group       String
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+
+  @@index([group])
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+// Modelos compatibles con el adaptador de Auth.js. La sesión efectiva se
+// gestiona con estrategia JWT; esta tabla registra sesiones activas para
+// revocación, auditoría y control de acceso (ver docs/SECURITY.md).
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id                String    @id @default(cuid())
+  sessionToken      String    @unique
+  userId            String
+  expires           DateTime
+  ipHash            String?
+  userAgent         String?
+  twoFactorVerified Boolean   @default(false)
+  revokedAt         DateTime?
+  lastSeenAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  requestedIp String?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ipHash    String?
+  success   Boolean
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo de calculadoras
+// ---------------------------------------------------------------------------
+
+model Category {
+  id             String       @id @default(cuid())
+  slug           String       @unique
+  name           String
+  description    String?
+  icon           String?
+  color          String?
+  kind           CategoryKind @default(CALCULATOR)
+  order          Int          @default(0)
+  isActive       Boolean      @default(true)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  calculators Calculator[]
+  articles    Article[]
+
+  @@index([kind, isActive, order])
+}
+
+model Calculator {
+  id               String           @id @default(cuid())
+  slug             String           @unique
+  name             String
+  categoryId       String
+  // Clave del motor registrado en calculators/registry.ts. El panel solo puede
+  // elegir entre motores existentes; nunca se ejecuta código introducido por el usuario.
+  engineKey        String
+  shortDescription String
+  longDescription  String?
+  icon             String           @default("Calculator")
+  status           CalculatorStatus @default(DRAFT)
+  featured         Boolean          @default(false)
+  order            Int              @default(0)
+  seoTitle         String?
+  seoDescription   String?
+  ogImage          String?
+  contentHtml      String?
+  adExcluded       Boolean          @default(false)
+  lastReviewedAt   DateTime?
+  publishedAt      DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  versions     CalculatorVersion[]
+  relatedFrom  CalculatorRelated[] @relation("RelatedSource")
+  relatedTo    CalculatorRelated[] @relation("RelatedTarget")
+  articleLinks ArticleCalculator[]
+
+  @@index([categoryId, status, order])
+  @@index([status, featured])
+  @@index([engineKey])
+}
+
+model CalculatorVersion {
+  id           String   @id @default(cuid())
+  calculatorId String
+  version      Int
+  snapshot     Json
+  changedBy    String?
+  changeNote   String?
+  createdAt    DateTime @default(now())
+
+  calculator Calculator @relation(fields: [calculatorId], references: [id], onDelete: Cascade)
+
+  @@unique([calculatorId, version])
+  @@index([calculatorId])
+}
+
+model CalculatorRelated {
+  sourceId String
+  targetId String
+  order    Int    @default(0)
+
+  source Calculator @relation("RelatedSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  target Calculator @relation("RelatedTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@id([sourceId, targetId])
+  @@index([targetId])
+}
+
+// ---------------------------------------------------------------------------
+// Parámetros legales y económicos
+// ---------------------------------------------------------------------------
+
+model LegalParameter {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  label        String
+  description  String?
+  unit         ParamUnit
+  category     String
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  versions LegalParameterVersion[]
+
+  @@index([category, isActive])
+}
+
+model LegalParameterVersion {
+  id            String               @id @default(cuid())
+  parameterId   String
+  // El valor es nulo cuando el parámetro está pendiente de verificación.
+  value         Decimal?             @db.Decimal(18, 4)
+  textValue     String?
+  status        LegalParameterStatus @default(PENDING_REVIEW)
+  validFrom     DateTime
+  validTo       DateTime?
+  sourceName    String?
+  sourceUrl     String?
+  normativeRef  String?
+  verifiedAt    DateTime?
+  verifiedBy    String?
+  changeNote    String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  parameter LegalParameter @relation(fields: [parameterId], references: [id], onDelete: Cascade)
+
+  @@unique([parameterId, validFrom])
+  @@index([parameterId, validFrom, validTo])
+  @@index([status])
+}
+
+model EconomicIndicator {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  unit        String
+  description String?
+  sourceName  String
+  sourceUrl   String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  values EconomicIndicatorValue[]
+}
+
+model EconomicIndicatorValue {
+  id          String    @id @default(cuid())
+  indicatorId String
+  value       Decimal   @db.Decimal(18, 4)
+  periodLabel String
+  validFrom   DateTime
+  sourceUrl   String?
+  verifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  indicator EconomicIndicator @relation(fields: [indicatorId], references: [id], onDelete: Cascade)
+
+  @@unique([indicatorId, validFrom])
+  @@index([indicatorId, validFrom])
+}
+
+// ---------------------------------------------------------------------------
+// CMS: artículos, etiquetas, medios y páginas
+// ---------------------------------------------------------------------------
+
+model Article {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  title            String
+  excerpt          String?
+  contentHtml      String        @default("")
+  contentJson      Json?
+  status           ArticleStatus @default(DRAFT)
+  categoryId       String?
+  authorId         String
+  featuredMediaId  String?
+  toc              Json?
+  faqs             Json?
+  references       Json?
+  readingTimeMin   Int           @default(0)
+  seoTitle         String?
+  seoDescription   String?
+  canonicalUrl     String?
+  ogImage          String?
+  publishedAt      DateTime?
+  scheduledAt      DateTime?
+  approvedAt       DateTime?
+  approvedById     String?
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author          User      @relation("ArticleAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  approvedBy      User?     @relation("ArticleApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  featuredMedia   Media?    @relation(fields: [featuredMediaId], references: [id], onDelete: SetNull)
+
+  revisions         ArticleRevision[]
+  tags              ArticleTag[]
+  calculatorLinks   ArticleCalculator[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+  @@index([scheduledAt])
+  @@index([authorId])
+}
+
+model ArticleRevision {
+  id         String        @id @default(cuid())
+  articleId  String
+  version    Int
+  title      String
+  excerpt    String?
+  contentHtml String
+  contentJson Json?
+  status     ArticleStatus
+  changedBy  String?
+  changeNote String?
+  createdAt  DateTime      @default(now())
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [changedBy], references: [id], onDelete: SetNull)
+
+  @@unique([articleId, version])
+  @@index([articleId])
+}
+
+model Tag {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  articles ArticleTag[]
+}
+
+model ArticleTag {
+  articleId String
+  tagId     String
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@index([tagId])
+}
+
+model ArticleCalculator {
+  articleId    String
+  calculatorId String
+  order        Int    @default(0)
+
+  article    Article    @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  calculator Calculator @relation(fields: [calculatorId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, calculatorId])
+  @@index([calculatorId])
+}
+
+model Media {
+  id           String   @id @default(cuid())
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  checksum     String
+  path         String
+  altText      String?
+  caption      String?
+  credit       String?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  articles   Article[]
+
+  @@index([createdAt])
+  @@index([mimeType])
+}
+
+model Page {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  title          String
+  contentHtml    String     @default("")
+  contentJson    Json?
+  status         PageStatus @default(DRAFT)
+  seoTitle       String?
+  seoDescription String?
+  noindex        Boolean    @default(false)
+  isSystem       Boolean    @default(false)
+  publishedAt    DateTime?
+  updatedById    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deletedAt      DateTime?
+
+  @@index([status])
+}
+
+model Menu {
+  id        String       @id @default(cuid())
+  key       String       @unique
+  name      String
+  location  MenuLocation
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  items MenuItem[]
+}
+
+model MenuItem {
+  id           String   @id @default(cuid())
+  menuId       String
+  parentId     String?
+  label        String
+  url          String
+  icon         String?
+  order        Int      @default(0)
+  isActive     Boolean  @default(true)
+  openInNewTab Boolean  @default(false)
+
+  menu     Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent   MenuItem?  @relation("MenuChildren", fields: [parentId], references: [id], onDelete: Cascade)
+  children MenuItem[] @relation("MenuChildren")
+
+  @@index([menuId, order])
+}
+
+// ---------------------------------------------------------------------------
+// Inteligencia artificial
+// ---------------------------------------------------------------------------
+
+model AIProvider {
+  id                String    @id @default(cuid())
+  key               String    @unique
+  name              String
+  baseUrl           String
+  model             String
+  // API key cifrada con AES-256-GCM. Nunca se devuelve al cliente.
+  apiKeyEncrypted   String?
+  apiKeyLast4       String?
+  temperature       Decimal?  @db.Decimal(3, 2)
+  maxTokens         Int       @default(2048)
+  timeoutMs         Int       @default(60000)
+  maxRetries        Int       @default(2)
+  isEnabled         Boolean   @default(false)
+  dailyBudgetUsd    Decimal?  @db.Decimal(12, 4)
+  monthlyBudgetUsd  Decimal?  @db.Decimal(12, 4)
+  lastCheckAt       DateTime?
+  lastCheckOk       Boolean?
+  lastCheckMessage  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model AIPrompt {
+  id             String      @id @default(cuid())
+  key            String      @unique
+  name           String
+  description    String?
+  kind           AIJobKind?
+  systemPrompt   String
+  userTemplate   String
+  expectedFormat String?
+  isActive       Boolean     @default(true)
+  version        Int         @default(1)
+  createdById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  jobs AIJob[]
+}
+
+model AIJob {
+  id              String      @id @default(cuid())
+  kind            AIJobKind
+  status          AIJobStatus @default(QUEUED)
+  // Evita duplicados por tema/acción mientras el trabajo siga activo.
+  dedupeKey       String?     @unique
+  promptId        String?
+  topic           String?
+  input           Json
+  priority        Int         @default(0)
+  attempts        Int         @default(0)
+  maxAttempts     Int         @default(3)
+  progress        Int         @default(0)
+  tokensIn        Int         @default(0)
+  tokensOut       Int         @default(0)
+  costUsd         Decimal?    @db.Decimal(12, 6)
+  errorMessage    String?
+  targetArticleId String?
+  resultArticleId String?
+  createdById     String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  prompt      AIPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  createdBy   User?     @relation("AIJobCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  usage AIUsage[]
+
+  @@index([status, priority, createdAt])
+  @@index([createdAt])
+}
+
+model AIUsage {
+  id         String   @id @default(cuid())
+  jobId      String?
+  providerKey String
+  model      String
+  kind       AIJobKind?
+  tokensIn   Int      @default(0)
+  tokensOut  Int      @default(0)
+  costUsd    Decimal  @default(0) @db.Decimal(12, 6)
+  latencyMs  Int      @default(0)
+  success    Boolean  @default(true)
+  errorCode  String?
+  createdAt  DateTime @default(now())
+
+  job AIJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([providerKey, createdAt])
+  @@index([jobId])
+}
+
+// ---------------------------------------------------------------------------
+// Publicidad, SEO, analítica y auditoría
+// ---------------------------------------------------------------------------
+
+model AdPlacement {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  name              String
+  position          String
+  publisherId       String?
+  adSlotId          String?
+  format            String   @default("auto")
+  isActive          Boolean  @default(false)
+  showOnHome        Boolean  @default(true)
+  showOnCalculators Boolean  @default(true)
+  showOnArticles    Boolean  @default(true)
+  categoryIds       Json?
+  excludedPaths     Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SEOSetting {
+  id              String   @id @default(cuid())
+  scope           String   @unique
+  title           String?
+  description     String?
+  canonicalUrl    String?
+  ogImage         String?
+  noindex         Boolean  @default(false)
+  priority        Decimal? @db.Decimal(2, 1)
+  changeFrequency String?
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
+}
+
+model Redirect {
+  id        String       @id @default(cuid())
+  fromPath  String       @unique
+  toPath    String
+  type      RedirectType @default(PERMANENT_301)
+  isActive  Boolean      @default(true)
+  hits      Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model AnalyticsEvent {
+  id             String   @id @default(cuid())
+  kind           String
+  path           String?
+  calculatorSlug String?
+  searchTerm     String?
+  metadata       Json?
+  sessionId      String?
+  ipHash         String?
+  userAgentHash  String?
+  createdAt      DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([calculatorSlug, createdAt])
+  @@index([createdAt])
+}
+
+model SearchLog {
+  id            String   @id @default(cuid())
+  query         String
+  normalized    String
+  resultsCount  Int      @default(0)
+  clickedSlug   String?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([normalized])
+}
+
+model ContactMessage {
+  id          String               @id @default(cuid())
+  type        ContactMessageType   @default(CONTACT)
+  name        String
+  email       String
+  subject     String?
+  message     String
+  status      ContactMessageStatus @default(NEW)
+  ipHash      String?
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  actorEmail   String?
+  action       String
+  resourceType String
+  resourceId   String?
+  before       Json?
+  after        Json?
+  ipHash       String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([resourceType, resourceId])
+  @@index([createdAt])
+  @@index([actorId])
+}
+
+model BackupRecord {
+  id          String       @id @default(cuid())
+  filename    String       @unique
+  kind        BackupKind   @default(DATABASE)
+  status      BackupStatus @default(RUNNING)
+  sizeBytes   BigInt?
+  checksum    String?
+  storagePath String
+  notes       String?
+  createdById String?
+  startedAt   DateTime     @default(now())
+  finishedAt  DateTime?
+  createdAt   DateTime     @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([kind, createdAt])
+  @@index([status])
+}
