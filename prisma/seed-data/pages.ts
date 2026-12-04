@@ -317,7 +317,7 @@ mantenimiento.</p>
 
 <h2>Propiedad intelectual</h2>
 <p>Los contenidos editoriales y el código de CalculaCO están protegidos. Las
-citad de fuentes oficiales pertenecen a sus autores.</p>
+citas de fuentes oficiales pertenecen a sus autores.</p>
 
 <h2>Publicidad</h2>
 <p>El sitio puede mostrar publicidad identificada como tal. Los anunciantes no

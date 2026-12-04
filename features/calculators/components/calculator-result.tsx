@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 import {
   Check,
@@ -270,12 +271,12 @@ export function CalculatorResultView({
       <p className="text-small text-muted-foreground">
         Resultado orientativo generado con fórmulas verificables y parámetros con
         vigencia. No sustituye asesoría profesional.{" "}
-        <a
+        <Link
           href="/paginas/metodologia-de-calculo"
           className="text-primary underline underline-offset-4"
         >
           Metodología
-        </a>
+        </Link>
         .
       </p>
     </div>

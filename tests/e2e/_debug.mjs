@@ -1,0 +1,20 @@
+﻿import { chromium } from "@playwright/test";
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ baseURL: "http://127.0.0.1:3201", locale: "es-CO" });
+const logs = [];
+page.on("console", (m) => logs.push(`[console.${m.type()}] ${m.text()}`));
+page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+page.on("requestfailed", (r) => logs.push(`[requestfailed] ${r.url()} ${r.failure()?.errorText}`));
+const res = await page.goto("/", { waitUntil: "networkidle" });
+console.log("status", res.status());
+await page.waitForTimeout(1500);
+console.log("--- logs ---");
+for (const l of logs) console.log(l.slice(0, 500));
+await page.getByRole("button", { name: "Cambiar tema de color" }).first().click();
+await page.waitForTimeout(1200);
+const radios = await page.locator('[role="menuitemradio"]').count();
+const menus = await page.locator('[role="menu"]').count();
+console.log("menuradios:", radios, "menus:", menus);
+console.log("html class:", await page.locator("html").getAttribute("class"));
+await browser.close();

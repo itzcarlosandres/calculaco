@@ -23,9 +23,11 @@ function SiteHeader() {
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <Container className="flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-6">
+          {/* Sin `aria-label`: el nombre accesible se calcula del contenido visible
+              («CalculaCO» + eslogan), evitando el desajuste etiqueta/contenido que
+              señala axe (label-content-name-mismatch). */}
           <Link
             href="/"
-            aria-label={`${siteConfig.name} — Inicio`}
             className="rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <Logo showTagline={false} />

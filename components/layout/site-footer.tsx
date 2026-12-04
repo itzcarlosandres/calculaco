@@ -45,7 +45,6 @@ function SiteFooter() {
           <div className="space-y-5 lg:col-span-4">
             <Link
               href="/"
-              aria-label={`${siteConfig.name} — Inicio`}
               className="inline-flex rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               <Logo showTagline />

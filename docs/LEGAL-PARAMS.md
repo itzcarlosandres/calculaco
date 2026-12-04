@@ -24,6 +24,18 @@ Regla aplicada: solo se marca `VERIFIED` lo corroborado en una URL oficial consu
 4. Verificación cruzada relevante: la tabla de la UGPP permite recalcular los aportes de 2025 sobre
    el SMMLV de 2025 ($1.423.500): salud trabajador $56.940 = 4%; pensión empleador $170.820 = 12%;
    ARL clase I $7.430 = 0,522%. Los tres coinciden con los porcentajes registrados.
+5. Las leyes anteriores a 1992 no están en la base de datos del Senado («leyes desde 1992»). Para
+   ellas se usó el **normograma oficial del SENA** (`https://normograma.sena.edu.co/compilacion/docs/`),
+   que sí compila la Ley 21 de 1982, la Ley 50 de 1990 (por partes `ley_0050_1990_pr00N.htm`) y la
+   Ley 89 de 1988. Ahí se leyeron la tarifa parafiscal del SENA, los intereses de cesantías y el
+   porcentaje del ICBF.
+6. Para la UVT, el portal de la DIAN sirve la página por JavaScript, así que se consultó su fuente de
+   datos institucional (lista `IndicadoresEconomicos` de `www.dian.gov.co`, vía `_api/web/lists`),
+   que publica el texto: «De acuerdo con lo previsto en la Resolución 000238 del 15 de diciembre de
+   2025, el valor de la UVT para el 2026 es de: COP $52.374» y el dato comparativo de 2025
+   («COP$49.799»). El PDF oficial de la Resolución 000238
+   (`/normatividad/Normatividad/Resolución 000238 de 15-12-2025.Pdf`) respondió HTTP 200 y
+   `application/pdf`.
 
 ## Salarial
 
@@ -128,20 +140,29 @@ Regla aplicada: solo se marca `VERIFIED` lo corroborado en una URL oficial consu
    máximos por clase. Las empresas nuevas cotizan por el valor inicial; una empresa con
    siniestralidad puede estar en otro punto del rango. El motor debe permitir ajustar dentro del
    rango, no asumir el inicial como único valor posible.
+9. **El ICBF no está en la Ley 21 de 1982.** El art. 12 de la Ley 21 de 1982 solo destina 4% a
+   subsidio familiar (cajas) y 2% al SENA. El 3% del ICBF lo fija la **Ley 89 de 1988, art. 1**
+   («los aportes... se aumentan al tres por ciento (3%) del valor de la nómina mensual de salarios»),
+   que remite a las Leyes 27 de 1974 y 7ª de 1979. Citar solo la Ley 21 de 1982 para el ICBF es
+   incorrecto.
+10. **Incapacidades: enfermedad general ≠ riesgos laborales.** Los valores 66,67% (días 1-90) y 50%
+    (días 91-180) son del **CST art. 227** y corresponden a **enfermedad no profesional**. Para
+    accidente de trabajo y enfermedad laboral aplica el régimen de riesgos laborales, con otra
+    tarifa; los artículos del Decreto 1295 de 1994 que fijaban el monto (arts. 36 y 37) están
+    declarados **inexequibles** en la compilación consultada, y el porcentaje del régimen de AT/EP no
+    se corroboró en esta ronda. Los motores deben usar estas claves solo para enfermedad general.
+11. **UVT: la DIAN no publica un histórico consultable.** Su ficha actual solo expone 2025 y 2026;
+    el listado interno de normas UVT del sitio llega hasta 2020 y no incluye valores. Por eso 2024
+    sigue sin dato oficial, aunque fuentes secundarias citen $47.065.
 
 ## Pendientes y bloqueos
 
 | clave | qué falta | bloqueo concreto |
 |---|---|---|
-| `uvt` (2024, 2025, 2026) | La resolución anual de la DIAN que fija la UVT | El portal `dian.gov.co/normatividad/Paginas/UVT.aspx` carga la tabla por JavaScript (el HTML solo trae el título); las rutas de PDF probadas (`Resolución 000238 de 2025.pdf`, variantes) devolvieron 404. Sin el documento oficial no se registra cifra. |
-| `intereses-cesantias` | El art. 99 de la Ley 50 de 1990 (tasa del 12% anual) | La base de datos de la Secretaría del Senado cubre «leyes desde 1992»; el normograma del Mintic no compila la Ley 50 de 1990. No se halló la norma en una URL oficial. |
-| `sena` | Tarifa del aporte parafiscal (2%) | La página de aportes de la UGPP lista salud, pensión, ARL y caja, pero no SENA/ICBF; sus FAQ describen el concepto sin tarifa. Falta la norma que fija el porcentaje. |
-| `icbf` | Tarifa del aporte parafiscal (3%) | Mismo bloqueo que `sena`. |
-| `incapacidad-porcentaje-1-90` | Norma vigente que fija el porcentaje de pago (66,67%) | No se localizó el decreto vigente de incapacidades en una URL oficial durante esta ronda. |
-| `incapacidad-porcentaje-91-180` | Norma vigente que fija el porcentaje de pago (50%) | Mismo bloqueo. |
-| `recargo-dominical-festivo` (2024-01-01 → 2025-07-01) | Texto anterior del art. 179 del CST (75%) | Las compilaciones consultadas publican solo el texto modificado por la Ley 2466 de 2025; el histórico no está expuesto en HTML. |
-| `hora-extra-dominical-diurna` | Tasa combinada de hora extra en domingo/festivo diurno | El CST fija los recargos por separado (arts. 168 y 179) y el art. 168 num. 4 los declara excluyentes; no se consultó fuente oficial que fije la tasa combinada. |
-| `hora-extra-dominical-nocturna` | Tasa combinada de hora extra en domingo/festivo nocturno | Mismo bloqueo; además cambia con la nueva ventana nocturna (19:00) desde el 25-dic-2025. |
+| `uvt` (2024) | La resolución de la DIAN que fijó la UVT 2024 | La ficha oficial de la UVT en dian.gov.co solo conserva 2025 y 2026; el listado interno de normas UVT del sitio llega hasta 2020 y no publica valores; no se localizó el PDF de la resolución de 2024. Fuentes secundarias citan $47.065, pero no se registra sin documento oficial. |
+| `recargo-dominical-festivo` (2024-01-01 → 2025-07-01) | Texto anterior del art. 179 del CST (75%) | Las compilaciones consultadas (Secretaría del Senado, normograma del SENA) publican solo el texto modificado por la Ley 2466 de 2025. La Ley 50 de 1990 no modificó el art. 179 (su art. 26 modificó el art. 173), así que la tasa previa no quedó en las fuentes revisadas. |
+| `hora-extra-dominical-diurna` | Tasa combinada de hora extra en domingo/festivo diurno | El CST fija los recargos por separado (arts. 168 y 179) y el art. 168 num. 4 los declara excluyentes; además el componente dominical cambió a 80% (jul-2025) y 90% (jul-2026) con la Ley 2466 de 2025, por lo que la tasa combinada variaría por periodo. No se halló fuente oficial que fije la combinación. |
+| `hora-extra-dominical-nocturna` | Tasa combinada de hora extra en domingo/festivo nocturno | Mismo bloqueo; se suma que desde el 25-dic-2025 la jornada nocturna empieza a las 19:00 (Ley 2466 de 2025, art. 10). |
 
 ## Notas de implementación para los motores
 

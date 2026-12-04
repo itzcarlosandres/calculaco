@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { formatNumber, formatNumber2 } from "@/lib/format";
 
-import type { CalcResult, CalculatorDefinition, CalcContext } from "../types";
+import type { CalcResult, CalculatorDefinition } from "../types";
 
 /**
  * Calculadora de porcentajes (implementación de referencia del contrato).
@@ -36,7 +36,7 @@ const MODE_LABELS: Record<z.infer<typeof modeSchema>, string> = {
   "aplicar-variacion": "Aplicar aumento o descuento",
 };
 
-function calculate(input: Input, _context: CalcContext): CalcResult {
+function calculate(input: Input): CalcResult {
   const { mode, a, b } = input;
   const notes: string[] = [
     "Los porcentajes se calculan con aritmética decimal y se muestran con dos decimales como máximo.",

@@ -1,4 +1,4 @@
-import { formatNumber, formatNumber2, formatCivilDate } from "@/lib/format";
+import { formatNumber2, formatCivilDate } from "@/lib/format";
 import { roundPeso } from "@/lib/money";
 
 import type { BreakdownRow, CalcResult, Metric, MetricFormat } from "@/calculators/types";

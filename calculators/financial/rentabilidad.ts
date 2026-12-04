@@ -27,9 +27,24 @@ import { MAX_MESES_PRESTAMO, resultadoNoCalculable } from "./shared";
  */
 
 const inputSchema = z.object({
-  inversionInicial: z.coerce.number().finite().min(0).max(1_000_000_000_000).default(0),
-  valorFinal: z.coerce.number().finite().min(0).max(1_000_000_000_000).default(0),
-  plazoMeses: z.coerce.number().int().min(0).max(MAX_MESES_PRESTAMO).default(12),
+  // Sin `default`: la Server Action debe recibir estos valores explícitamente.
+  // El formulario los precarga con sus defaults, pero una petición manipulada
+  // con el cuerpo vacío se rechaza en lugar de calcular sobre cero.
+  inversionInicial: z.coerce
+    .number({ error: "Ingresa la inversión inicial" })
+    .finite()
+    .min(0)
+    .max(1_000_000_000_000),
+  valorFinal: z.coerce
+    .number({ error: "Ingresa el valor final" })
+    .finite()
+    .min(0)
+    .max(1_000_000_000_000),
+  plazoMeses: z.coerce
+    .number({ error: "Ingresa el plazo en meses" })
+    .int()
+    .min(0)
+    .max(MAX_MESES_PRESTAMO),
   aportes: z.coerce.number().finite().min(0).max(1_000_000_000_000).default(0),
   retiros: z.coerce.number().finite().min(0).max(1_000_000_000_000).default(0),
 });

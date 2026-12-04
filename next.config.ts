@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
+  experimental: {
+    // La biblioteca multimedia permite archivos de hasta 10 MB; el límite por
+    // defecto de Server Actions (1 MB) los rechazaría antes de validar.
+    serverActions: { bodySizeLimit: "12mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

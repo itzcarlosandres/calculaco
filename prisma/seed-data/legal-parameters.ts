@@ -15,10 +15,10 @@ import type { SeedLegalParameter } from "./types";
 export async function loadLegalParameterSeeds(): Promise<SeedLegalParameter[]> {
   const specifier = "./legal-parameters.data";
   try {
-    const module = (await import(/* webpackIgnore: true */ specifier)) as {
+    const loaded = (await import(/* webpackIgnore: true */ specifier)) as {
       legalParameters?: SeedLegalParameter[];
     };
-    return module.legalParameters ?? [];
+    return loaded.legalParameters ?? [];
   } catch {
     return [];
   }

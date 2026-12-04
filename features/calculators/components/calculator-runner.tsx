@@ -1,23 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Calculator, RotateCcw, ShieldAlert } from "lucide-react";
 
 import type { FieldSpec } from "@/calculators/types";
 import { FormField } from "@/components/ui/form-field";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { runCalculatorAction, type CalculatorRunResult } from "../actions";
+import { buildDefaultValues } from "../defaults";
 import { CalculatorResultView } from "./calculator-result";
 
 /**
  * Ejecutor genérico de una calculadora.
  *
  * Renderiza el formulario a partir de `fields`, valida en el servidor y muestra
- * el resultado sin recargar la página. La lógica de cálculo nunca vive aquí.
+ * el resultado sin recargar la página. El resultado inicial llega ya calculado
+ * desde el Server Component (`initialResult`), de modo que no hay parpadeo ni
+ * una petición en el primer render. La lógica de cálculo nunca vive aquí.
  */
 
 const DEBOUNCE_MS = 450;
@@ -31,25 +36,8 @@ export type CalculatorRunnerProps = {
   periods: number[];
   defaultPeriod: string;
   disclaimer: string;
+  initialResult: CalculatorRunResult | null;
 };
-
-function buildDefaults(fields: FieldSpec[]): Values {
-  const values: Values = {};
-  for (const field of fields) {
-    if (field.defaultValue !== undefined) {
-      values[field.name] = String(field.defaultValue);
-    } else if (field.type === "date") {
-      values[field.name] = "";
-    } else if (field.type === "select") {
-      values[field.name] = field.options?.[0]?.value ?? "";
-    } else if (field.type === "boolean") {
-      values[field.name] = "false";
-    } else {
-      values[field.name] = "";
-    }
-  }
-  return values;
-}
 
 export function CalculatorRunner({
   slug,
@@ -58,13 +46,17 @@ export function CalculatorRunner({
   periods,
   defaultPeriod,
   disclaimer,
+  initialResult,
 }: CalculatorRunnerProps) {
-  const defaults = useRef<Values>(buildDefaults(fields));
-  const [values, setValues] = useState<Values>(defaults.current);
+  const [values, setValues] = useState<Values>(() => buildDefaultValues(fields));
   const [period, setPeriod] = useState(defaultPeriod);
-  const [state, setState] = useState<CalculatorRunResult | null>(null);
+  const [state, setState] = useState<CalculatorRunResult | null>(initialResult);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>(
+    initialResult && !initialResult.ok && initialResult.error === "invalid-input"
+      ? initialResult.fieldErrors
+      : {},
+  );
   const [pending, setPending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
@@ -88,7 +80,9 @@ export function CalculatorRunner({
         setState(response);
 
         if (!response.ok) {
-          setFieldErrors(response.fieldErrors ?? {});
+          setFieldErrors(
+            response.error === "invalid-input" ? response.fieldErrors : {},
+          );
           setError(response.error === "invalid-input" ? null : response.message);
         } else {
           setFieldErrors({});
@@ -103,12 +97,6 @@ export function CalculatorRunner({
     },
     [slug],
   );
-
-  // Cálculo inicial y recálculo con debounce al cambiar los datos.
-  useEffect(() => {
-    void run(defaults.current, defaultPeriod);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const scheduleRun = useCallback(
     (nextValues: Values, nextPeriod: string) => {
@@ -145,7 +133,7 @@ export function CalculatorRunner({
 
   function reset() {
     if (timer.current) clearTimeout(timer.current);
-    const next = buildDefaults(fields);
+    const next = buildDefaultValues(fields);
     setValues(next);
     setPeriod(defaultPeriod);
     setFieldErrors({});
@@ -247,6 +235,18 @@ export function CalculatorRunner({
 
       <div aria-live="polite" aria-atomic="false" className="min-w-0">
         {!state && pending && <ResultSkeleton />}
+
+        {!state && !pending && (
+          <div className="rounded-xl border border-dashed border-border bg-surface p-6">
+            <h2 className="text-h3 font-semibold text-foreground">
+              Completa los datos para calcular
+            </h2>
+            <p className="mt-2 text-body text-muted-foreground">
+              Ingresa la información del formulario y el resultado aparecerá aquí, con su
+              desglose y las fuentes de los parámetros utilizados.
+            </p>
+          </div>
+        )}
 
         {state && !state.ok && state.error === "invalid-input" && (
           <Alert className="border-warning/40 bg-warning-soft text-warning-soft-foreground">
@@ -356,21 +356,38 @@ function FieldControl({
         ? "numeric"
         : undefined;
 
+  // Marcado explícito en lugar de `FormField`: el campo tiene un sufijo visual
+  // (%, COP) que requiere un contenedor relativo. Si se pasara el contenedor,
+  // `FormField` clonaría el `id` y los atributos `aria-*` sobre el `<div>`,
+  // generando ids duplicados y `aria-required` inválido (violación axe crítica).
+  const descriptionId = field.help ? `${id}-description` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
+
   return (
-    <FormField
-      id={id}
-      label={field.label}
-      description={field.help}
-      error={error}
-      required={field.required}
-    >
+    <div className="space-y-2">
+      <Label htmlFor={id}>
+        {field.label}
+        {field.required && (
+          <span aria-hidden="true" className="ml-1 text-destructive">
+            *
+          </span>
+        )}
+      </Label>
       <div className="relative">
         <Input
-          {...common}
+          id={id}
+          name={field.name}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
           type={field.type === "date" ? "date" : "text"}
           inputMode={inputMode}
           placeholder={field.placeholder}
           autoComplete="off"
+          required={field.required}
+          aria-required={field.required || undefined}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
           className={
             field.unit === "%"
               ? "pr-10"
@@ -396,7 +413,17 @@ function FieldControl({
           </span>
         )}
       </div>
-    </FormField>
+      {field.help && (
+        <p id={descriptionId} className="text-caption text-muted-foreground">
+          {field.help}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-caption text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -421,12 +448,12 @@ function BlockedResult({ reason, missing }: { reason: string; missing: string[] 
           <p className="text-small text-warning-soft-foreground/80">
             Preferimos no mostrar una cifra sin respaldo oficial. Mientras se verifica el
             dato, puedes revisar la{" "}
-            <a
+            <Link
               className="font-medium underline underline-offset-4"
               href="/paginas/metodologia-de-calculo"
             >
               metodología de cálculo
-            </a>
+            </Link>
             .
           </p>
         </div>

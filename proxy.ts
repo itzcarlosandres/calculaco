@@ -4,11 +4,16 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { SESSION_COOKIE_NAMES } from "@/lib/auth/constants";
+import { findRedirectForPath } from "@/lib/seo/redirects.server";
 
 /**
  * `proxy.ts` (Next.js 16: reemplaza a `middleware.ts`).
  *
  * Responsabilidades:
+ * 0. **Redirecciones administrables** de la tabla `Redirect` (301/302). Se
+ *    aplican solo a `GET`/`HEAD` y nunca sobre rutas reservadas (`/admin`,
+ *    `/api`, autenticación, búsqueda, `/_next`…). La lectura está cacheada en
+ *    memoria; si PostgreSQL falla, el sitio continúa sin redirecciones.
  * 1. **Cabeceras de seguridad** en todas las respuestas HTML/API:
  *    `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
  *    `Permissions-Policy`, HSTS (solo producción) y CSP.
@@ -206,10 +211,32 @@ function applySecurityHeaders(
   return response;
 }
 
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const adminArea = isAdminPath(pathname);
   const adminApi = isAdminApiPath(pathname);
+
+  // --- Redirecciones administrables (301/302) desde la base de datos ---
+  // Antes de la lógica existente, pero sin tocar panel/API ni peticiones que
+  // no sean navegación: un POST de Server Action nunca debe redirigirse.
+  if (
+    !adminArea &&
+    !adminApi &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const resolution = await findRedirectForPath(pathname);
+    if (resolution) {
+      const target = new URL(resolution.destination, request.url);
+      // 301/302 explícitos: se conserva la semántica configurada en el panel.
+      const redirectResponse = NextResponse.redirect(
+        target,
+        resolution.statusCode,
+      );
+      return applySecurityHeaders(redirectResponse, {
+        contentSecurityPolicy: buildPublicContentSecurityPolicy(),
+      });
+    }
+  }
 
   // --- Verificación optimista (solo presencia de cookie; sin base de datos) ---
   if ((adminArea || adminApi) && !hasSessionCookie(request)) {

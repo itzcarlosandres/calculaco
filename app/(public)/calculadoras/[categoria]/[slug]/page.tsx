@@ -16,22 +16,27 @@ import { CalculatorCard } from "@/features/calculators/components/calculator-car
 import { CalculatorContentSections } from "@/features/calculators/components/calculator-content-sections";
 import { CalculatorIcon } from "@/features/calculators/icon-map";
 import { CalculatorRunner } from "@/features/calculators/components/calculator-runner";
+import { buildDefaultValues } from "@/features/calculators/defaults";
+import { executeCalculator } from "@/features/calculators/execute";
 import {
   breadcrumbList,
   calculatorPageNode,
   faqPageNode,
   jsonLdGraph,
 } from "@/features/calculators/jsonld";
+import { todayBogotaISO } from "@/lib/dates";
 import { formatCivilDate } from "@/lib/format";
 import { siteConfig } from "@/lib/site";
-import { getLegalParameterYears } from "@/services/legal-parameters.service";
+import {
+  getLegalParameterSnapshot,
+  getLegalParameterYears,
+} from "@/services/legal-parameters.service";
 import {
   getPublicCalculatorByRoute,
   listCalculatorRoutes,
   listRelatedCalculators,
 } from "@/services/calculators.service";
 import { getSetting } from "@/repositories/settings.repository";
-import { todayBogotaISO } from "@/lib/dates";
 
 export const revalidate = 3600;
 
@@ -92,15 +97,27 @@ export default async function CalculatorPage({ params }: PageProps) {
 
   if (!calculator) notFound();
 
-  const [related, parameterYears, disclaimer] = await Promise.all([
+  const [related, parameterYears, disclaimer, snapshot] = await Promise.all([
     listRelatedCalculators(calculator.id),
     getLegalParameterYears(),
     getSetting<string>("calculators.disclaimer", DEFAULT_DISCLAIMER),
+    getLegalParameterSnapshot(todayBogotaISO()),
   ]);
 
   const definition = calculator.definition;
   const currentYear = Number(todayBogotaISO().slice(0, 4));
   const periods = buildPeriods(parameterYears, currentYear);
+
+  // Resultado inicial calculado en el servidor: llega en el HTML, sin parpadeo ni
+  // petición extra en el primer render (mejor LCP y mejor INP percibido).
+  // Si el formulario necesita datos que aún no existen (fechas, por ejemplo), no
+  // se envía un error: el usuario ve el formulario y un aviso para completarlo.
+  const executedInitial = executeCalculator({
+    definition,
+    rawValues: buildDefaultValues(definition.fields),
+    snapshot,
+  });
+  const initialResult = executedInitial.ok ? executedInitial : null;
   const canonical = `${siteConfig.url}/calculadoras/${calculator.category.slug}/${calculator.slug}`;
   const reviewedAt = calculator.lastReviewedAt
     ? calculator.lastReviewedAt.toISOString().slice(0, 10)
@@ -190,6 +207,7 @@ export default async function CalculatorPage({ params }: PageProps) {
             periods={periods}
             defaultPeriod={String(currentYear)}
             disclaimer={disclaimer}
+            initialResult={initialResult}
           />
         </div>
 

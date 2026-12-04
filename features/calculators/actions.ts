@@ -3,25 +3,18 @@
 import { randomUUID } from "node:crypto";
 
 import { getCalculatorBySlug } from "@/calculators/registry";
-import { createParamResolver } from "@/calculators/shared/params";
-import {
-  blockedResult,
-  gateParameters,
-  type CalcResult,
-} from "@/calculators/types";
+import type { CalcResult } from "@/calculators/types";
+import { executeCalculator, type ExecutedCalculator } from "@/features/calculators/execute";
 import { todayBogotaISO } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { parseMoneyInput } from "@/lib/money";
 import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getLegalParameterSnapshot } from "@/services/legal-parameters.service";
-
-import { resultToPlainText } from "./format";
 
 /**
  * Acción de servidor que ejecuta una calculadora.
  *
- * Motivos de esta decisión (docs/ARCHITECTURE.md):
+ * Motivos de esta decisión (docs/ARCHITECTURE.md, ADR-001):
  * - Los motores no viajan al cliente: menos JavaScript y una sola fuente de verdad.
  * - El snapshot de parámetros se resuelve en el servidor con la fecha de cálculo.
  * - El input se valida con Zod antes de ejecutar (nunca se confía en el navegador).
@@ -29,27 +22,12 @@ import { resultToPlainText } from "./format";
  */
 
 export type CalculatorRunResult =
-  | {
-      ok: true;
-      slug: string;
-      period: string;
-      result: CalcResult;
-      plainText: string;
-      parameterSources: Array<{
-        key: string;
-        label: string;
-        validFrom: string;
-        sourceName: string | null;
-        sourceUrl: string | null;
-        normativeRef: string | null;
-      }>;
-    }
+  | ExecutedCalculator
   | {
       ok: false;
       slug: string;
-      error: "not-found" | "invalid-input" | "rate-limited" | "internal";
+      error: "not-found" | "rate-limited" | "internal";
       message: string;
-      fieldErrors?: Record<string, string>;
     };
 
 function resolveCalculationDate(period: string): string {
@@ -59,38 +37,6 @@ function resolveCalculationDate(period: string): string {
   if (!/^\d{4}$/.test(period)) return today;
   if (period >= currentYear) return today;
   return `${period}-12-31`;
-}
-
-/**
- * Normaliza los valores numéricos antes de la validación Zod: el usuario puede
- * escribir "1.234.567,89" o "1234567.89" y ambos deben ser válidos.
- */
-function normalizeValues(
-  fields: readonly { name: string; type: string }[],
-  values: Record<string, string>,
-): Record<string, string> {
-  const normalized: Record<string, string> = { ...values };
-
-  for (const field of fields) {
-    const raw = normalized[field.name];
-    if (raw === undefined || raw === null || String(raw).trim() === "") continue;
-
-    const numericType =
-      field.type === "currency" ||
-      field.type === "number" ||
-      field.type === "integer" ||
-      field.type === "percent";
-
-    if (!numericType) continue;
-
-    const parsed = parseMoneyInput(String(raw));
-    if (parsed !== null) {
-      normalized[field.name] =
-        field.type === "integer" ? String(Math.round(parsed)) : String(parsed);
-    }
-  }
-
-  return normalized;
 }
 
 export async function runCalculatorAction(input: {
@@ -121,67 +67,21 @@ export async function runCalculatorAction(input: {
     };
   }
 
-  const parsed = definition.schema.safeParse(
-    normalizeValues(definition.fields, input.values),
-  );
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.join(".") || "form";
-      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-    }
-    return {
-      ok: false,
-      slug,
-      error: "invalid-input",
-      message: "Revisa los datos del formulario: hay valores inválidos.",
-      fieldErrors,
-    };
-  }
-
   const asOf = resolveCalculationDate(input.period ?? todayBogotaISO().slice(0, 4));
 
   try {
     const snapshot = await getLegalParameterSnapshot(asOf);
-    const resolver = createParamResolver(snapshot);
-    const context = {
-      ...resolver,
-      referenceDate: resolver.date,
-      dryRun: false,
-    };
+    const executed = executeCalculator({
+      definition,
+      rawValues: input.values,
+      snapshot,
+    });
 
-    const gate = gateParameters(definition.params, resolver);
+    if (executed.ok) {
+      void recordCalculatorUsage(slug, executed.result, asOf);
+    }
 
-    const result: CalcResult = gate.ok
-      ? definition.calculate(parsed.data, context)
-      : blockedResult(
-          [...gate.missing, ...gate.pending],
-          "Faltan parámetros legales verificados para este periodo. No se genera un resultado estimado.",
-        );
-
-    const parameterSources = definition.params
-      .map((requirement) => snapshot.values[requirement.key])
-      .filter((value): value is NonNullable<typeof value> => Boolean(value))
-      .map((value) => ({
-        key: value.key,
-        label: value.label,
-        validFrom: value.validFrom,
-        sourceName: value.sourceName,
-        sourceUrl: value.sourceUrl,
-        normativeRef: value.normativeRef,
-      }));
-
-    // Registro de uso sin datos del usuario (requisito de privacidad).
-    void recordCalculatorUsage(slug, result, asOf);
-
-    return {
-      ok: true,
-      slug,
-      period: snapshot.periodLabel,
-      result,
-      plainText: resultToPlainText(definition.name, result),
-      parameterSources,
-    };
+    return executed;
   } catch (error) {
     logger.error("Error ejecutando calculadora", {
       slug,
