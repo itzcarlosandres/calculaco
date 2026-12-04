@@ -25,7 +25,10 @@ export async function requireAdminPermission(
   }
 
   if (!hasPermission(user.permissions, permission)) {
-    forbidden(permission);
+    // `forbidden()` es async y lanza el redirect al ser awaited. Sin `await`,
+    // la promesa queda rechazada y la página se renderiza igualmente: el rol
+    // sin permiso accedería a la sección por URL directa.
+    await forbidden(permission);
   }
 
   return user;

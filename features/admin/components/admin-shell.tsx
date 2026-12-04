@@ -219,10 +219,12 @@ export function AdminShell({ user, permissions, children }: AdminShellProps) {
         className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-border bg-card lg:flex"
       >
         <div className="flex h-16 items-center border-b border-border px-5">
+          {/* Sin `aria-label`: el nombre accesible sale del texto visible del
+              logo; una etiqueta distinta incumple WCAG 2.5.3
+              (label-content-name-mismatch). */}
           <Link
             href="/admin"
             className="rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            aria-label="Ir al dashboard del panel"
           >
             <Logo showTagline />
           </Link>

@@ -59,6 +59,17 @@ resultado fue válido o bloqueado.
 - La verificación se hace **siempre en el servidor**: `proxy.ts` aporta una
   comprobación optimista de `/admin`, y cada página/Server Action comprueba el
   permiso real. Nunca se confía en ocultar un botón.
+- **Incidencia corregida (2026-12-04):** el guard del panel invocaba la función
+  asíncrona `forbidden()` sin `await`, por lo que el redirect no se ejecutaba y la
+  página se renderizaba igualmente para un rol sin permiso. Ahora se hace
+  `await forbidden(permission)`; verificado en e2e con el rol EDITOR sobre
+  `/admin/usuarios` (acaba en `/admin/sin-permiso?permiso=user.view`). Los 15
+  puntos de uso de `forbidden()`/`unauthorized()` se auditaron; solo ese carecía
+  del `await`.
+- Nota de comportamiento: cuando el layout del panel ya transmitió el shell, el
+  `redirect()` de Next se resuelve en el cliente (HTTP 200 con la redirección
+  incrustada). No se filtran datos: la consulta ocurre después del guard. El
+  acceso sin sesión sí devuelve un 307 real desde `proxy.ts`.
 - Cada mutación escribe `AuditLog` (actor, acción, recurso, antes/después, IP
   hasheada, user-agent) en la misma transacción que el cambio.
 

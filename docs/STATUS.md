@@ -17,6 +17,8 @@ infraestructura de despliegue y respaldos.
 | `pnpm exec tsc --noEmit` | 0 errores |
 | `pnpm exec eslint .` | 0 errores, 0 avisos |
 | `pnpm exec vitest run` | **783 pruebas en 74 archivos, en verde** |
+| `pnpm exec playwright test` | **30/30 en verde** (axe sin violaciones serious/critical) |
+| Core Web Vitals medidas | LCP 156 ms (home) / 196 ms (calculadora); CLS 0.0000; INP aprox. 56 ms |
 | `pnpm build` | exitoso; 68 páginas (37 calculadoras prerenderizadas) |
 | Servidor de producción (`next start` :3200) | home, blog, guías, categorías, búsqueda, páginas, contacto, calculadoras, sitemap y robots responden 200; `/admin` sin sesión responde 307 a `/login`; 404 correcta |
 | Migraciones + seed | aplicadas sobre `calculaco_dev`; seed idempotente ejecutado varias veces |

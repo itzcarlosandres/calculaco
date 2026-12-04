@@ -64,11 +64,13 @@ test.describe("Cabeceras de seguridad", () => {
     expect(nonceMatch, "la CSP de /admin debe incluir un nonce").toBeTruthy();
     const nonce = nonceMatch?.[1];
 
-    const scriptNonces = await page
-      .locator("script[nonce]")
-      .evaluateAll((scripts) =>
-        scripts.map((script) => script.getAttribute("nonce")),
-      );
+    // El navegador oculta el atributo de contenido `nonce` (getAttribute
+    // devuelve ""), así que el valor real se lee con la propiedad IDL.
+    const scriptNonces = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("script"))
+        .map((script) => (script as HTMLScriptElement).nonce)
+        .filter((value): value is string => typeof value === "string" && value.length > 0),
+    );
     expect(scriptNonces.length).toBeGreaterThan(0);
     expect(scriptNonces).toContain(nonce);
 

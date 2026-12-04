@@ -83,6 +83,11 @@ test.describe("Acceso a /admin", () => {
     expect(response?.status()).toBe(200);
 
     // Se acepta redirección a la página de 403 amable o un 403 explícito.
+    // El `redirect()` del servidor se resuelve de forma diferida cuando el shell
+    // del layout ya se transmitió, así que hay que esperar el cambio de URL.
+    await page
+      .waitForURL(/\/admin\/sin-permiso/, { timeout: 10_000 })
+      .catch(() => undefined);
     const deniedByRedirect = /\/admin\/sin-permiso/.test(page.url());
     const deniedInPage = await page
       .getByText(/No tienes permiso para entrar aquí/i)

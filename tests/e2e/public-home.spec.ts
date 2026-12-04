@@ -22,7 +22,10 @@ test.describe("Home pública", () => {
     const header = page.getByRole("banner");
     await expect(header).toBeVisible();
     await expect(
-      header.getByRole("link", { name: /CalculaCO — Inicio/i }),
+      // El enlace del logo no usa `aria-label`: su nombre accesible viene del
+      // texto visible («CalculaCO» + eslogan), requisito de axe
+      // `label-content-name-mismatch`.
+      header.getByRole("link", { name: /CalculaCO/i }),
     ).toBeVisible();
 
     const primaryNav = page.getByRole("navigation", {

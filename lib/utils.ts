@@ -1,5 +1,34 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * `tailwind-merge` no conoce las utilidades de tipografía personalizadas del
+ * design system (`text-body`, `text-small`, `text-h1`…), así que las clasificaba
+ * como color de texto y **eliminaba** `text-primary-foreground` en componentes
+ * como `Button` (texto oscuro sobre azul → contraste insuficiente, WCAG AA).
+ * Declararlas como `font-size` evita el conflicto y conserva ambas clases.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        {
+          text: [
+            "display",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "lead",
+            "body",
+            "small",
+            "caption",
+          ],
+        },
+      ],
+    },
+  },
+});
 
 /** Une clases de Tailwind resolviendo conflictos (patrón shadcn/ui). */
 export function cn(...inputs: ClassValue[]): string {

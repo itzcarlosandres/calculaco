@@ -54,7 +54,6 @@ const PERMISSIONS_POLICY = [
   "usb=()",
   "magnetometer=()",
   "gyroscope=()",
-  "interest-cohort=()",
 ].join(", ");
 
 /** Une directivas y normaliza espacios/saltos de línea. */
