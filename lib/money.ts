@@ -75,6 +75,12 @@ const MINUS = -1;
 /**
  * Interpreta texto monetario/numbero escrito por el usuario colombiano.
  * Acepta: "1234567", "1.234.567,89", "$ 1.234.567", "1,234,567.89", "-50.000".
+ *
+ * Heurística: el separador que aparece MÁS A LA DERECHA es el decimal; los demás
+ * (repetidos) son de miles. Con un único separador y exactamente tres dígitos a
+ * la derecha se interpreta como separador de miles en el formato colombiano
+ * ("1.234" → 1234), salvo que la parte entera sea "0" ("0.500" → 0.5).
+ *
  * Devuelve `null` si no es un número reconocible.
  */
 export function parseMoneyInput(input: string | number): number | null {
@@ -82,37 +88,39 @@ export function parseMoneyInput(input: string | number): number | null {
     return Number.isFinite(input) ? input : null;
   }
 
-  const raw = input.trim();
-  if (!raw) return null;
-
-  let cleaned = raw.replace(/[^\d.,-]/g, "");
+  const cleaned = input.replace(/[^\d.,-]/g, "");
   if (!cleaned || cleaned === "-") return null;
 
   const negative = cleaned.startsWith("-");
-  if (negative) cleaned = cleaned.slice(1);
+  const body = negative ? cleaned.slice(1) : cleaned;
 
-  const dots = (cleaned.match(/\./g) ?? []).length;
-  const commas = (cleaned.match(/,/g) ?? []).length;
+  if (!/\d/.test(body)) return null;
 
+  const lastDot = body.lastIndexOf(".");
+  const lastComma = body.lastIndexOf(",");
   let normalized: string;
 
-  if (dots > 0 && commas > 0) {
-    // Formato es-CO: punto = miles, coma = decimal.
+  if (lastDot >= 0 && lastComma >= 0) {
     normalized =
-      dots > commas
-        ? cleaned.replace(/,/g, "") // "1,234,567.89" (en-US)
-        : cleaned.replace(/\./g, "").replace(",", ".");
-  } else if (commas > 0) {
-    // Solo comas: si el último grupo tiene 3 dígitos y hay varios grupos, son miles.
-    const groups = cleaned.split(",");
-    const isThousands = groups.length > 1 && groups[groups.length - 1]!.length === 3;
-    normalized = isThousands ? groups.join("") : groups.join(".");
-  } else if (dots > 0) {
-    const groups = cleaned.split(".");
-    const isThousands = groups.length > 1 && groups[groups.length - 1]!.length === 3;
-    normalized = isThousands ? groups.join("") : groups.join(".");
+      lastComma > lastDot
+        ? body.replace(/\./g, "").replace(/,/g, ".") // 1.234.567,89 (es-CO)
+        : body.replace(/,/g, ""); // 1,234,567.89 (en-US)
+  } else if (lastComma >= 0 || lastDot >= 0) {
+    const separator = lastComma >= 0 ? "," : ".";
+    const parts = body.split(separator);
+
+    if (parts.length > 2) {
+      normalized = parts.join("");
+    } else {
+      const [integerPart = "", decimalPart = ""] = parts;
+      const looksLikeThousands =
+        decimalPart.length === 3 && integerPart.length > 0 && integerPart !== "0";
+      normalized = looksLikeThousands
+        ? `${integerPart}${decimalPart}`
+        : parts.join(".");
+    }
   } else {
-    normalized = cleaned;
+    normalized = body;
   }
 
   const value = Number(normalized);

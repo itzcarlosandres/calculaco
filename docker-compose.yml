@@ -1,0 +1,142 @@
+# CalculaCO — despliegue con Docker Compose.
+#
+# ADVERTENCIA: no ejecutado en la máquina de desarrollo: Docker no está
+# instalado. Validado por inspección; ver "No verificado en esta máquina (sin
+# Docker)" en docs/DEPLOYMENT.md.
+#
+# Servicios:
+#   db      → PostgreSQL 16 con volumen persistente y healthcheck pg_isready.
+#   app     → Next.js standalone (imagen target `runner`), migra y sirve en 3000.
+#   worker  → worker de IA (`pnpm worker`) sobre la imagen target `worker`.
+#
+# Variables obligatorias en `.env` (este archivo NO se versiona):
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD  → credenciales del contenedor db.
+#   AUTH_SECRET (≥32 caracteres), APP_ENCRYPTION_KEY (base64 de 32 bytes).
+#   NEXT_PUBLIC_SITE_URL y AUTH_URL → URL pública real (https en producción).
+#   DATABASE_URL no se usa dentro de Docker: se construye aquí con el host `db`.
+# Ver la tabla completa en docs/DEPLOYMENT.md.
+#
+# Primer arranque:
+#   1. Copiar `.env.example` a `.env` y completar los valores.
+#   2. Añadir POSTGRES_DB/POSTGRES_USER/POSTGRES_PASSWORD a `.env`.
+#   3. docker compose up -d --build
+#   4. docker compose exec app node -e "require('@prisma/client')"  (verificación)
+#   5. docker compose exec worker pnpm admin:create
+
+name: calculaco
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: calculaco-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-calculaco}
+      POSTGRES_USER: ${POSTGRES_USER:-calculaco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      # Colombia es UTC-5 sin horario de verano (AGENTS.md).
+      TZ: ${TZ:-America/Bogota}
+      PGTZ: ${TZ:-America/Bogota}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -h 127.0.0.1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      target: runner
+      args:
+        # NEXT_PUBLIC_* se incrusta en el bundle: debe ser la URL pública real.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3200}
+    image: calculaco-app:latest
+    container_name: calculaco-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      # El contenedor escucha siempre en 3000; el host publica ${PORT}.
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      TZ: ${TZ:-America/Bogota}
+      # Dentro de la red de Compose la base es el servicio `db`.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-calculaco}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-calculaco}?schema=public
+      MEDIA_ROOT: /app/storage/media
+      BACKUP_ROOT: /app/storage/backups
+      PG_DUMP_BIN: pg_dump
+      PG_RESTORE_BIN: pg_restore
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - storage_media:/app/storage/media
+      - storage_backups:/app/storage/backups
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    build:
+      context: .
+      target: worker
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3200}
+    image: calculaco-worker:latest
+    container_name: calculaco-worker
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-America/Bogota}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-calculaco}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-calculaco}?schema=public
+      MEDIA_ROOT: /app/storage/media
+      BACKUP_ROOT: /app/storage/backups
+      PG_DUMP_BIN: pg_dump
+      PG_RESTORE_BIN: pg_restore
+    command: ["pnpm", "worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      # Espera a que la app haya aplicado las migraciones y responda /api/health.
+      app:
+        condition: service_healthy
+    volumes:
+      - storage_media:/app/storage/media
+      - storage_backups:/app/storage/backups
+    # El worker no expone HTTP: comprueba que el proceso `worker/index.ts` siga vivo.
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'worker/index.ts' > /dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  db_data:
+    name: calculaco-db-data
+  storage_media:
+    name: calculaco-storage-media
+  storage_backups:
+    name: calculaco-storage-backups

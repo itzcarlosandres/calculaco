@@ -1,0 +1,55 @@
+# CalculaCO — archivos que NO deben entrar en el contexto de Docker.
+#
+# Objetivo: contexto pequeño y, sobre todo, sin secretos ni datos de usuarios.
+# `.env` NUNCA se copia a la imagen: las variables llegan del entorno en runtime
+# (docker-compose `env_file`/`environment`, systemd, EasyPanel, etc.).
+
+# Control de versiones y metadatos del repositorio
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.idea
+
+# Dependencias y artefactos de build locales
+node_modules
+.pnpm-store
+.next
+out
+build
+dist
+coverage
+playwright-report
+test-results
+playwright/.cache
+*.tsbuildinfo
+next-env.d.ts
+
+# Documentación, pruebas y archivos que no necesita la imagen
+docs
+tests
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Almacenamiento local y artefactos de respaldo (nunca dentro de la imagen)
+storage
+tmp
+.agent
+*.dump
+*.dump.gz
+*.sql
+*.sql.gz
+
+# Secretos y credenciales locales
+.env
+.env.*
+.dev-admin.txt
+*.pem
+*.key
+
+# Logs
+*.log
+**/*.log
