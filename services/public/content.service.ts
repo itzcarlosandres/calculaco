@@ -5,6 +5,7 @@ import {
   withHeadingAnchors,
   type TocEntry,
 } from "@/lib/sanitize";
+import { refreshTrmIfStale } from "@/lib/indicators/trm";
 import { siteConfig } from "@/lib/site";
 import {
   listCategories,
@@ -316,7 +317,22 @@ export function getPublicPage(slug: string): Promise<PublicPage | null> {
 // Indicadores económicos
 // ---------------------------------------------------------------------------
 
-export function listPublicIndicators(): Promise<PublicIndicator[]> {
+/**
+ * Indicadores para la home.
+ *
+ * Antes de leer, intenta refrescar la TRM si el valor guardado superó su ventana
+ * de vigencia (`TRM_MAX_AGE_HOURS`, 6 h por defecto). La consulta tiene timeout
+ * de 5 s y cualquier fallo se ignora: la página nunca falla ni muestra una cifra
+ * inventada por no poder salir a la red. Como la home es ISR (1 h), el refresco
+ * ocurre como máximo una vez por revalidación.
+ */
+export async function listPublicIndicators(): Promise<PublicIndicator[]> {
+  try {
+    await refreshTrmIfStale();
+  } catch {
+    // Se conserva el último valor verificado.
+  }
+
   return findActiveIndicators();
 }
 

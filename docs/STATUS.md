@@ -12,12 +12,12 @@ infraestructura de despliegue y respaldos.
 
 **Lo verificado en esta máquina:**
 
-| Indicadores económicos | TRM, IPC mensual/anual y UVT con valores oficiales, fuente y fecha (actualizables con `pnpm indicators:update`) |
+| Indicadores económicos | TRM **automática** (refresco al vuelo cada 6 h y endpoint de cron), IPC mensual/anual y UVT con fuente y fecha |
 | Verificación | Resultado |
 |---|---|
 | `pnpm exec tsc --noEmit` | 0 errores |
 | `pnpm exec eslint .` | 0 errores, 0 avisos |
-| `pnpm exec vitest run` | **810 pruebas en 78 archivos, en verde** |
+| `pnpm exec vitest run` | **820 pruebas en 79 archivos, en verde** |
 | `pnpm exec playwright test` | **40/40 en verde** (axe sin violaciones serious/critical) |
 | Core Web Vitals medidas | LCP 156 ms (home) / 196 ms (calculadora); CLS 0.0000; INP aprox. 56 ms |
 | `pnpm build` | exitoso; 90+ rutas (38 calculadoras y 27 páginas de valores legales prerenderizadas) |

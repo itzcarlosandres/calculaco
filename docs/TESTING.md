@@ -18,11 +18,11 @@ pnpm test:e2e        # Playwright (build + servidor de pruebas aislado + 40 spec
 | Esquema Prisma | `prisma validate` | ✅ válido |
 | TypeScript strict | `tsc --noEmit` | ✅ 0 errores |
 | ESLint | `eslint .` | ✅ 0 errores |
-| Unitarias + integración | `vitest run` | ✅ **810 pruebas / 78 archivos** |
+| Unitarias + integración | `vitest run` | ✅ **820 pruebas / 79 archivos** |
 | Build de producción | `next build` | ✅ 68 rutas prerenderizadas |
 | Escaneo de secretos | patrones + `git ls-files` | ✅ sin secretos versionados |
 
-## 2. Pruebas unitarias y de integración (810)
+## 2. Pruebas unitarias y de integración (820)
 
 | Área | Qué cubre |
 |---|---|
@@ -35,6 +35,7 @@ pnpm test:e2e        # Playwright (build + servidor de pruebas aislado + 40 spec
 | IA | Adaptador contra servidor HTTP local (éxito, 401, 429+reintento, timeout, JSON inválido), plantillas, CSV masivo, presupuestos, `processJob` con proveedor falso |
 | Respaldos | Checksum SHA-256, retención, validación de rutas y argumentos |
 | QA | Parser de JSON-LD y normalización del sitemap |
+| Indicadores | Parseo de la TRM, ventana de vigencia (6 h), rechazo de payloads inválidos y formato de TRM/IPC/UVT |
 | Admin | Validación de slugs, MIME permitidos, anti path-traversal, orden de menús, estados |
 
 **No hay pruebas omitidas** (`skip`) ni `expect(true)`.

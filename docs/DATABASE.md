@@ -127,6 +127,15 @@ periodo, fuente y fecha de verificación, y la ejecución se registra en
 `AuditLog`. Requiere `openpyxl` en el intérprete de Python (`PYTHON_BIN` para
 apuntar a uno que lo tenga).
 
+**TRM automática (sin cron obligatorio):** al cargar la home, `listPublicIndicators()`
+llama a `refreshTrmIfStale()`. Si el valor verificado tiene más de
+`TRM_MAX_AGE_HOURS` horas (6 por defecto), se consulta la Superfinanciera con un
+timeout de 5 s y se actualiza el indicador (con auditoría). Como la home es ISR
+cada hora, el refresco ocurre solo, como máximo una vez por revalidación; si la
+fuente falla, se conserva el último valor bueno. Un candado en memoria evita
+consultas simultáneas. Para forzarlo desde fuera existe
+`/api/indicators/refresh` (protegido con `INDICATOR_REFRESH_SECRET`).
+
 ## 9. Estado actual
 
 - Base de desarrollo `calculaco_dev` migrada y sembrada.

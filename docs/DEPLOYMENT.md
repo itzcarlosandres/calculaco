@@ -1,4 +1,4 @@
-﻿# Despliegue de CalculaCO
+# Despliegue de CalculaCO
 
 Guía operativa para llevar CalculaCO a producción. Cubre la imagen Docker, Docker
 Compose, un VPS con systemd + nginx y las diferencias entre paneles de despliegue.
@@ -146,8 +146,31 @@ docker compose logs -f worker
 - Reinicio: `restart: unless-stopped`; el healthcheck del servicio comprueba que
   el proceso `worker/index.ts` siga vivo.
 
-## Health checks
+## Indicadores económicos (TRM automática)
 
+La TRM se refresca sola al cargar la home (si el dato tiene más de
+`TRM_MAX_AGE_HOURS`, 6 h por defecto) y al ejecutar `pnpm indicators:update` para
+IPC/UVT. Para que el refresco sea determinista aunque no haya tráfico, programa
+una llamada autenticada:
+
+```bash
+# Variables necesarias en el entorno del contenedor:
+#   INDICATOR_REFRESH_SECRET=<secreto-largo>
+#   TRM_MAX_AGE_HOURS=6
+curl -fsS -X POST "https://tu-dominio/api/indicators/refresh?force=1" \
+  -H "Authorization: Bearer $INDICATOR_REFRESH_SECRET"
+```
+
+- `GET /api/indicators/refresh` refresca solo si el dato está vencido.
+- `POST ...?force=1` consulta la fuente siempre.
+- Sin `INDICATOR_REFRESH_SECRET` el endpoint responde 503 (deshabilitado).
+- La respuesta incluye el estado (`updated`, `fresh`, `failed`) y si se revalidó
+  la home. Las actualizaciones quedan en `AuditLog`.
+
+Programación recomendada: IPC/UVT una vez al mes (`pnpm indicators:update`) y
+TRM cada 6–12 horas (cron externo o el propio ISR con tráfico).
+
+## Health checks
 | Comprobación | Implementación |
 | --- | --- |
 | App viva y con base de datos | `GET /api/health` → 200 si `SELECT 1` funciona; 503 si la base no responde. |
