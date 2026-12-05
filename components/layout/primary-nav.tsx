@@ -58,12 +58,6 @@ function PrimaryNav({ className }: PrimaryNavProps) {
                   )}
                 />
                 <span>{item.label}</span>
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary"
-                  />
-                )}
               </Link>
             </li>
           );

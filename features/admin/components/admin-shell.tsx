@@ -128,12 +128,6 @@ function NavList({
                           <AdminNavIconView name={item.icon} className="size-4" />
                         </span>
                         <span className="flex-1 truncate">{item.label}</span>
-                        {active ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary"
-                          />
-                        ) : null}
                       </Link>
                     )}
                   </li>
