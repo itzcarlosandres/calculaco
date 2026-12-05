@@ -73,7 +73,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     getSearchSuggestions(),
   ]);
 
-  const { query, filter, calculators, articles, totals, executed } = results;
+  const { query, filter, calculators, articles, pages, totals, executed } = results;
   const hasResults = calculators.length + articles.length > 0;
 
   const suggestionTerms = [
@@ -193,6 +193,41 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       {articles.map((article) => (
                         <li key={article.slug} className="h-full">
                           <ArticleCard article={article} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                {pages.length > 0 ? (
+                  <section aria-labelledby="resultados-paginas">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2
+                        id="resultados-paginas"
+                        className="text-h2 font-semibold text-foreground"
+                      >
+                        Páginas y recursos
+                      </h2>
+                      <span className="text-small text-muted-foreground">
+                        {totals.pages}{" "}
+                        {totals.pages === 1 ? "coincidencia" : "coincidencias"}
+                      </span>
+                    </div>
+                    <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                      {pages.map((result) => (
+                        <li key={result.id}>
+                          <Link
+                            href={result.href}
+                            className="group flex h-full flex-col gap-1 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+                          >
+                            <span className="text-body font-semibold text-foreground group-hover:text-primary">
+                              {result.title}
+                            </span>
+                            {result.description && (
+                              <span className="text-small text-muted-foreground">
+                                {result.description}
+                              </span>
+                            )}
+                          </Link>
                         </li>
                       ))}
                     </ul>

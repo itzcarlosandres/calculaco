@@ -125,9 +125,10 @@ test.describe("Home pública", () => {
     await expect(
       mobileNav.getByRole("link", { name: /Calculadoras/ }),
     ).toBeVisible();
-    // El buscador también está disponible en el menú móvil.
+    // El buscador también está disponible en el menú móvil. Ahora es un
+    // `combobox` con autocompletado (patrón ARIA), no un searchbox simple.
     await expect(
-      dialog.getByRole("searchbox", { name: /Buscar/i }),
+      dialog.getByRole("combobox", { name: /Buscar/i }),
     ).toBeVisible();
 
     // Cerrar con Escape devuelve el foco a la página sin navegar.

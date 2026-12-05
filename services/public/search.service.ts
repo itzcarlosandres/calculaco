@@ -2,29 +2,33 @@ import { getCalculatorBySlug } from "@/calculators/registry";
 import { sha256 } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
 import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
+import { cleanQuery, normalizeQuery } from "@/lib/search/normalize";
+import type { PublicArticleSummary } from "@/repositories/content.repository";
+import {
+  createSearchLog,
+  findPublishedArticles,
+} from "@/repositories/content.repository";
+import {
+  findPublishedArticlesBySlugs,
+  findPublishedCalculatorsBySlugs,
+} from "@/repositories/search.repository";
 import type { PublicCalculator } from "@/services/calculators.service";
 import {
   listCategories,
   listFeaturedCalculators,
 } from "@/services/calculators.service";
-import {
-  countPublishedArticlesMatching,
-  countPublishedCalculatorsMatching,
-  createSearchLog,
-  findPublishedArticles,
-  searchPublishedArticles,
-  searchPublishedCalculators,
-  type PublicArticleSummary,
-} from "@/repositories/content.repository";
+import { searchSiteIndex, type SearchEntry } from "@/services/search/index.service";
 
 /**
- * Búsqueda interna real sobre PostgreSQL (`contains` insensible a mayúsculas).
+ * Búsqueda interna del sitio.
  *
- * - Calculadoras publicadas: nombre, descripción corta y descripción larga.
- * - Artículos publicados: título y extracto.
- * - El filtro «Guías» restringe los artículos al criterio editorial de guía.
- * - Cada búsqueda se registra en `SearchLog` desde un Server Action con rate
- *   limit; nunca se guarda IP, correo ni ningún dato personal.
+ * Pipeline: normalizar la consulta (sin tildes, minúsculas) → rankear sobre el
+ * índice cacheado (título, descripción, sinónimos, categoría) → hidratar las
+ * filas completas para pintar las tarjetas. Así «liquidacion», «Liquidación»,
+ * «aguinaldo» o «4x1000» encuentran lo mismo.
+ *
+ * Cada búsqueda se registra en `SearchLog` desde un Server Action con rate limit;
+ * nunca se guarda IP, correo ni dato personal.
  */
 
 export const SEARCH_FILTERS = {
@@ -32,6 +36,7 @@ export const SEARCH_FILTERS = {
   calculadoras: "Calculadoras",
   articulos: "Artículos",
   guias: "Guías",
+  paginas: "Páginas",
 } as const;
 
 export type SearchFilter = keyof typeof SEARCH_FILTERS;
@@ -45,21 +50,23 @@ export function parseSearchFilter(raw: string | string[] | undefined): SearchFil
   return "todo";
 }
 
-/** Limpia espacios y saltos de línea sin alterar tildes ni mayúsculas. */
+/** Limpia la consulta visible (sin alterar tildes ni mayúsculas). */
 export function cleanSearchQuery(raw: string | string[] | undefined): string {
   const value = Array.isArray(raw) ? (raw[0] ?? "") : (raw ?? "");
-  return value.replace(/\s+/g, " ").trim().slice(0, 120);
+  return cleanQuery(value);
 }
 
-/** Versión que se guarda en `SearchLog.normalized` (minúsculas, sin tildes). */
+/** Versión normalizada que se guarda en `SearchLog.normalized`. */
 export function normalizeSearchQuery(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return normalizeQuery(raw);
 }
+
+export type SearchPageResult = {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+};
 
 export type SearchResults = {
   /** Consulta tal como se muestra al usuario (limpia). */
@@ -68,16 +75,25 @@ export type SearchResults = {
   filter: SearchFilter;
   calculators: PublicCalculator[];
   articles: PublicArticleSummary[];
-  totals: { calculators: number; articles: number; total: number };
+  pages: SearchPageResult[];
+  totals: { calculators: number; articles: number; pages: number; total: number };
   /** False cuando no hay consulta o es demasiado corta. */
   executed: boolean;
 };
 
-function withDefinition(
-  row: Awaited<ReturnType<typeof searchPublishedCalculators>>[number],
-): PublicCalculator | null {
-  const definition = getCalculatorBySlug(row.slug);
-  return definition ? { ...row, definition } : null;
+function typesForFilter(filter: SearchFilter): SearchEntry["type"][] | undefined {
+  switch (filter) {
+    case "calculadoras":
+      return ["calculadora"];
+    case "articulos":
+      return ["articulo"];
+    case "guias":
+      return ["articulo"];
+    case "paginas":
+      return ["pagina"];
+    default:
+      return undefined;
+  }
 }
 
 export async function searchSite(input: {
@@ -88,54 +104,76 @@ export async function searchSite(input: {
   const filter = parseSearchFilter(input.tipo);
   const normalized = normalizeSearchQuery(query);
   const executed = query.length >= MIN_QUERY_LENGTH;
-  const emptyTotals = { calculators: 0, articles: 0, total: 0 };
+  const empty: SearchResults = {
+    query,
+    normalized,
+    filter,
+    calculators: [],
+    articles: [],
+    pages: [],
+    totals: { calculators: 0, articles: 0, pages: 0, total: 0 },
+    executed: false,
+  };
 
-  if (!executed) {
-    return {
-      query,
-      normalized,
-      filter,
-      calculators: [],
-      articles: [],
-      totals: emptyTotals,
-      executed: false,
-    };
-  }
+  if (!executed) return empty;
 
-  const includeCalculators = filter === "todo" || filter === "calculadoras";
-  const includeArticles = filter !== "calculadoras";
+  const types = typesForFilter(filter);
+  const hits = await searchSiteIndex({ query, types });
+
   const guideOnly = filter === "guias";
+  const calculatorHits = hits
+    .filter((hit) => hit.type === "calculadora")
+    .slice(0, RESULTS_PER_TYPE);
+  const articleHits = hits
+    .filter((hit) => hit.type === "articulo" && (!guideOnly || hit.isGuide))
+    .slice(0, RESULTS_PER_TYPE);
+  const pageHits = hits.filter((hit) => hit.type === "pagina").slice(0, RESULTS_PER_TYPE);
 
-  const [calculatorRows, calculatorCount, articleRows, articleCount] =
-    await Promise.all([
-      includeCalculators
-        ? searchPublishedCalculators(query, RESULTS_PER_TYPE)
-        : Promise.resolve([]),
-      includeCalculators
-        ? countPublishedCalculatorsMatching(query)
-        : Promise.resolve(0),
-      includeArticles
-        ? searchPublishedArticles(query, { limit: RESULTS_PER_TYPE, guideOnly })
-        : Promise.resolve([]),
-      includeArticles
-        ? countPublishedArticlesMatching(query, { guideOnly })
-        : Promise.resolve(0),
-    ]);
+  const [calculatorRows, articleRows] = await Promise.all([
+    findPublishedCalculatorsBySlugs(
+      calculatorHits.map((hit) => hit.slug).filter((slug): slug is string => Boolean(slug)),
+    ),
+    findPublishedArticlesBySlugs(
+      articleHits.map((hit) => hit.slug).filter((slug): slug is string => Boolean(slug)),
+    ),
+  ]);
 
-  const calculators = calculatorRows
-    .map(withDefinition)
+  const calculatorBySlug = new Map(calculatorRows.map((row) => [row.slug, row]));
+  const calculators = calculatorHits
+    .map((hit) => {
+      if (!hit.slug) return null;
+      const row = calculatorBySlug.get(hit.slug);
+      if (!row) return null;
+      const definition = getCalculatorBySlug(row.slug);
+      return definition ? ({ ...row, definition } satisfies PublicCalculator) : null;
+    })
     .filter((row): row is PublicCalculator => row !== null);
+
+  // Conserva el orden del ranking (la consulta `IN` no garantiza el orden).
+  const articleBySlug = new Map(articleRows.map((row) => [row.slug, row]));
+  const articles = articleHits
+    .map((hit) => (hit.slug ? articleBySlug.get(hit.slug) : undefined))
+    .filter((row): row is PublicArticleSummary => row !== undefined);
+
+  const pages = pageHits.map((hit) => ({
+    id: hit.id,
+    title: hit.title,
+    description: hit.description,
+    href: hit.href,
+  }));
 
   return {
     query,
     normalized,
     filter,
     calculators,
-    articles: articleRows,
+    articles,
+    pages,
     totals: {
-      calculators: calculatorCount,
-      articles: articleCount,
-      total: calculatorCount + articleCount,
+      calculators: calculators.length,
+      articles: articles.length,
+      pages: pages.length,
+      total: calculators.length + articles.length + pages.length,
     },
     executed: true,
   };
@@ -170,7 +208,7 @@ export async function recordSearch(
   const limit = rateLimit(`search:${key}`, RATE_LIMITS.search);
   if (!limit.ok) return;
 
-  const query = cleanSearchQuery(input.query);
+  const query = cleanQuery(input.query);
   if (query.length < MIN_QUERY_LENGTH) return;
 
   try {
