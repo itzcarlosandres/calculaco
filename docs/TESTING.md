@@ -39,11 +39,11 @@ pnpm test:e2e        # Playwright (build + servidor de pruebas aislado + 30 spec
 
 **No hay pruebas omitidas** (`skip`) ni `expect(true)`.
 
-## 3. Pruebas end-to-end (Playwright) — **30/30 en verde**
+## 3. Pruebas end-to-end (Playwright) — **38/38 en verde**
 
 Ejecutadas con Chromium real, build de producción, base `calculaco_test` aislada
 (`scripts/setup-test-db.mjs`), servidor en `127.0.0.1:3201` (wrapper
-`tests/e2e/server.mjs`). Última corrida: **30 passed (51 s)**.
+`tests/e2e/server.mjs`). Última corrida: **38 passed (1.2 min)**.
 
 | Spec | Qué verifica |
 |---|---|
@@ -56,6 +56,7 @@ Ejecutadas con Chromium real, build de producción, base `calculaco_test` aislad
 | `seo` (4) | Sitemap con `<loc>` absolutas, sin `/admin` ni `/buscar`; `robots.txt` con `Sitemap:` y `Disallow: /admin`; canonical absoluto; 404 personalizada |
 | `a11y` (4) | axe-core WCAG 2.0/2.1/2.2 A+AA en home, ficha de calculadora, login y listado del panel: **0 violaciones serious/critical** |
 | `perf` (2) | Medición real de LCP/CLS/Event Timing con `PerformanceObserver` |
+| `growth` (8) | Valores legales por año (índice, año verificado, año pendiente, sitemap), compartir cálculo por URL (resultado en servidor + canonical limpio + botón «Copiar enlace») y PWA (manifest instalable, service worker y página offline) |
 
 ### Core Web Vitals medidas (Chromium headless local, build de producción, sin throttling)
 

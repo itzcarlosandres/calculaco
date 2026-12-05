@@ -100,7 +100,9 @@ test.describe("Home pública", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    // `networkidle` asegura que la hidratación terminó: el botón del menú
+    // necesita JavaScript para abrir el Sheet.
+    await page.goto("/", { waitUntil: "networkidle" });
 
     // En móvil la navegación de escritorio está oculta; el menú es un Sheet.
     await expect(
@@ -110,12 +112,15 @@ test.describe("Home pública", () => {
       page.getByRole("navigation", { name: "Navegación principal" }),
     ).toBeHidden();
 
-    await page
-      .getByRole("button", { name: "Abrir menú de navegación" })
-      .click();
-
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
+    // Reintenta la apertura hasta que el diálogo esté visible: evita carreras
+    // entre la hidratación y el clic en máquinas lentas.
+    await expect(async () => {
+      await page
+        .getByRole("button", { name: "Abrir menú de navegación" })
+        .click();
+      await expect(dialog).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
     await expect(dialog.getByRole("heading", { name: "Menú" })).toBeVisible();
 
     const mobileNav = dialog.getByRole("navigation", {

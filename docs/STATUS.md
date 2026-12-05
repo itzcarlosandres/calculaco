@@ -16,10 +16,10 @@ infraestructura de despliegue y respaldos.
 |---|---|
 | `pnpm exec tsc --noEmit` | 0 errores |
 | `pnpm exec eslint .` | 0 errores, 0 avisos |
-| `pnpm exec vitest run` | **783 pruebas en 74 archivos, en verde** |
-| `pnpm exec playwright test` | **30/30 en verde** (axe sin violaciones serious/critical) |
+| `pnpm exec vitest run` | **798 pruebas en 76 archivos, en verde** |
+| `pnpm exec playwright test` | **38/38 en verde** (axe sin violaciones serious/critical) |
 | Core Web Vitals medidas | LCP 156 ms (home) / 196 ms (calculadora); CLS 0.0000; INP aprox. 56 ms |
-| `pnpm build` | exitoso; 68 páginas (37 calculadoras prerenderizadas) |
+| `pnpm build` | exitoso; 68+ rutas (37 calculadoras y 20 páginas de valores legales prerenderizadas) |
 | Servidor de producción (`next start` :3200) | home, blog, guías, categorías, búsqueda, páginas, contacto, calculadoras, sitemap y robots responden 200; `/admin` sin sesión responde 307 a `/login`; 404 correcta |
 | Migraciones + seed | aplicadas sobre `calculaco_dev`; seed idempotente ejecutado varias veces |
 | Respaldo y restauración | `pg_dump` real (58 KB, checksum verificado) y restauración con `pg_restore --list` (249 entradas) |
@@ -31,7 +31,7 @@ GA4, Search Console, SMTP y construcción/arranque de contenedores Docker.
 
 ## 2. Módulos terminados
 
-### Sitio público
+### Site público
 Home con hero, buscador, populares, categorías, recientes, indicadores
 económicos (con estado «pendiente de actualización» cuando no hay valor
 verificado), guías, FAQ y beneficios; 37 calculadoras en
@@ -39,6 +39,18 @@ verificado), guías, FAQ y beneficios; 37 calculadoras en
 desglose, gráficos, copiar/imprimir/PDF, compartir, fórmulas, ejemplos, FAQ,
 fuentes, relacionadas y JSON-LD; blog con TOC y lectura estimada; guías;
 buscador interno; páginas institucionales administrables; contacto; 404.
+
+**Descubrimiento y producto ampliado:**
+- **Búsqueda avanzada** sin tildes y con sinónimos («aguinaldo» → prima,
+  «4x1000» → GMF), índice unificado de calculadoras, categorías, artículos y
+  páginas, ranking y autocompletado con teclado y `Ctrl/⌘ K`.
+- **Valores legales por año** (`/valores-legales`): salario mínimo, auxilio de
+  transporte, UVT, jornada, recargos, IVA y GMF con valor vigente, histórico,
+  norma y fuente oficial. Los años no verificados se declaran, no se estiman.
+- **Compartir un cálculo por URL**: los datos viajan en el enlace y el resultado
+  se recalcula en el servidor; no se almacena nada.
+- **PWA instalable con cálculo offline**: service worker con caché de páginas,
+  página `/offline` y ejecución local del motor cuando falla la red.
 
 ### Calculadoras
 37 motores puros y deterministas con pruebas (laborales, financieras,

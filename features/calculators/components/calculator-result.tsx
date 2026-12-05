@@ -8,6 +8,7 @@ import {
   Copy,
   FileDown,
   Info,
+  Link2,
   Printer,
   Share2,
   TriangleAlert,
@@ -43,6 +44,8 @@ export type CalculatorResultViewProps = {
     sourceUrl: string | null;
     normativeRef: string | null;
   }>;
+  /** Enlace con los datos del cálculo en la URL (nada se guarda en servidor). */
+  shareUrl?: string;
 };
 
 const EMPHASIS_CLASS: Record<string, string> = {
@@ -58,8 +61,10 @@ export function CalculatorResultView({
   plainText,
   period,
   parameterSources,
+  shareUrl,
 }: CalculatorResultViewProps) {
   const [copied, setCopied] = useState<"idle" | "copied">("idle");
+  const [linkCopied, setLinkCopied] = useState(false);
   const headline = headlineForDisplay(result);
   const rows = breakdownForDisplay(result);
 
@@ -73,8 +78,10 @@ export function CalculatorResultView({
     }
   }
 
+  const link = shareUrl || (typeof window !== "undefined" ? window.location.href : "");
+
   async function shareResult() {
-    const shareData = { title, text: plainText, url: window.location.href };
+    const shareData = { title, text: plainText, url: link };
     if (typeof navigator.share === "function") {
       try {
         await navigator.share(shareData);
@@ -83,12 +90,16 @@ export function CalculatorResultView({
         // El usuario canceló o no está disponible: se copia el enlace.
       }
     }
+    await copyLink();
+  }
+
+  async function copyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied("copied");
-      setTimeout(() => setCopied("idle"), 2500);
+      await navigator.clipboard.writeText(link);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2500);
     } catch {
-      setCopied("idle");
+      setLinkCopied(false);
     }
   }
 
@@ -146,10 +157,15 @@ export function CalculatorResultView({
             <Share2 aria-hidden="true" />
             Compartir
           </Button>
+          <Button type="button" variant="outline" size="sm" onClick={copyLink}>
+            {linkCopied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+            {linkCopied ? "Enlace copiado" : "Copiar enlace"}
+          </Button>
         </div>
         <p className="mt-2 text-small text-muted-foreground print:hidden">
-          «Guardar PDF» abre el diálogo de impresión del navegador, donde puedes elegir
-          «Guardar como PDF».
+          «Guardar PDF» abre el diálogo de impresión. «Copiar enlace» guarda los datos
+          del cálculo en la URL: el enlace se puede compartir sin que se almacene nada
+          en el servidor.
         </p>
       </section>
 

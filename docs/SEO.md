@@ -26,6 +26,13 @@ La invalidación se hace con `revalidatePath` al publicar o editar desde el pane
 - Las calculadoras usan `seoTitle`/`seoDescription` de la base de datos cuando
   existen y, si no, la descripción corta del motor.
 - `sitemap.xml` y `robots.txt` generados dinámicamente.
+- **Páginas de valores legales por año** (`/valores-legales`,
+  `/valores-legales/{parametro}` y `/valores-legales/{parametro}/{anio}`): cubren
+  búsquedas estacionales como «salario mínimo 2026» o «UVT 2026» con el valor
+  verificado, la norma, la fuente y el histórico. Se generan desde las versiones
+  de `LegalParameter` y se incluyen en el sitemap (85 URLs en la última corrida).
+- **Enlaces compartidos de cálculo** (`?monto=…`): el canonical siempre apunta a
+  la URL limpia para evitar contenido duplicado; no se indexan las variantes.
 - Control de indexación con `noindex` por ruta y por página (`Page.noindex`).
 
 ## 3. Datos estructurados (JSON-LD)

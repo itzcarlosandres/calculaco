@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarCheck, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarCheck, ShieldCheck } from "lucide-react";
 
 import { Container } from "@/components/layout/container";
 import {
@@ -24,6 +24,7 @@ import {
   faqPageNode,
   jsonLdGraph,
 } from "@/features/calculators/jsonld";
+import { getLegalValuePageByParameterKey } from "@/features/legal-values/parameters";
 import { todayBogotaISO } from "@/lib/dates";
 import { formatCivilDate } from "@/lib/format";
 import { siteConfig } from "@/lib/site";
@@ -41,10 +42,45 @@ import { getSetting } from "@/repositories/settings.repository";
 export const revalidate = 3600;
 
 type RouteParams = { categoria: string; slug: string };
-type PageProps = { params: Promise<RouteParams> };
+type PageProps = {
+  params: Promise<RouteParams>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 const DEFAULT_DISCLAIMER =
   "Los resultados son orientativos y no sustituyen asesoría profesional, contable, jurídica o financiera.";
+
+/**
+ * Valores compartidos por URL (`?monto=200000&modo=agregar`).
+ *
+ * Solo se aceptan los nombres de campo del motor, con longitud acotada. Los datos
+ * NO se guardan en el servidor: viven en el enlace y se recalculan en cada visita.
+ */
+function readSharedValues(
+  fields: readonly { name: string }[],
+  searchParams: Record<string, string | string[] | undefined>,
+): Record<string, string> {
+  const allowed = new Set(fields.map((field) => field.name));
+  const shared: Record<string, string> = {};
+
+  for (const [key, raw] of Object.entries(searchParams)) {
+    if (!allowed.has(key)) continue;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim().slice(0, 40);
+    if (trimmed.length > 0) shared[key] = trimmed;
+  }
+
+  return shared;
+}
+
+/** Fecha de cálculo para un periodo compartido (año actual o 31-dic del año). */
+function resolveSharedDate(period: string): string {
+  const today = todayBogotaISO();
+  const currentYear = today.slice(0, 4);
+  if (!/^\d{4}$/.test(period)) return today;
+  return period >= currentYear ? today : `${period}-12-31`;
+}
 
 export async function generateStaticParams() {
   const routes = await listCalculatorRoutes();
@@ -91,8 +127,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function CalculatorPage({ params }: PageProps) {
+export default async function CalculatorPage({ params, searchParams }: PageProps) {
   const { categoria, slug } = await params;
+  const query = await searchParams;
   const calculator = await getPublicCalculatorByRoute(categoria, slug);
 
   if (!calculator) notFound();
@@ -112,10 +149,30 @@ export default async function CalculatorPage({ params }: PageProps) {
   // petición extra en el primer render (mejor LCP y mejor INP percibido).
   // Si el formulario necesita datos que aún no existen (fechas, por ejemplo), no
   // se envía un error: el usuario ve el formulario y un aviso para completarlo.
+  // Los valores pueden venir compartidos por URL (enlace de un cálculo).
+  const parameterLinks = [
+    ...new Map(
+      definition.params
+        .map((requirement) => getLegalValuePageByParameterKey(requirement.key))
+        .filter((page): page is NonNullable<typeof page> => page !== null)
+        .map((page) => [page.slug, { name: page.name, slug: page.slug }] as const),
+    ).values(),
+  ];
+
+  const sharedValues = readSharedValues(definition.fields, query);
+  const sharedPeriod =
+    typeof query.periodo === "string" && /^\d{4}$/.test(query.periodo)
+      ? query.periodo
+      : null;
+
+  const initialValues = { ...buildDefaultValues(definition.fields), ...sharedValues };
+  const activeSnapshot = sharedPeriod
+    ? await getLegalParameterSnapshot(resolveSharedDate(sharedPeriod))
+    : snapshot;
   const executedInitial = executeCalculator({
     definition,
-    rawValues: buildDefaultValues(definition.fields),
-    snapshot,
+    rawValues: initialValues,
+    snapshot: activeSnapshot,
   });
   const initialResult = executedInitial.ok ? executedInitial : null;
   const canonical = `${siteConfig.url}/calculadoras/${calculator.category.slug}/${calculator.slug}`;
@@ -208,12 +265,40 @@ export default async function CalculatorPage({ params }: PageProps) {
             defaultPeriod={String(currentYear)}
             disclaimer={disclaimer}
             initialResult={initialResult}
+            initialValues={initialValues}
+            initialPeriod={sharedPeriod ?? String(currentYear)}
+            snapshot={activeSnapshot}
           />
         </div>
 
         <div className="mt-14 print:mt-6">
           <CalculatorContentSections definition={definition} />
         </div>
+
+        {parameterLinks.length > 0 && (
+          <section aria-labelledby="valores-oficiales" className="mt-10 print:hidden">
+            <h2 id="valores-oficiales" className="text-h2 font-semibold text-foreground">
+              Valores oficiales que usa esta calculadora
+            </h2>
+            <p className="mt-1 max-w-3xl text-small text-muted-foreground">
+              Consulta el valor vigente y el histórico por año, con la norma y la
+              fuente oficial de cada dato.
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {parameterLinks.map((parameter) => (
+                <li key={parameter.slug}>
+                  <Link
+                    href={`/valores-legales/${parameter.slug}`}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-card px-4 text-small font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    {parameter.name} por año
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {related.length > 0 && (
           <section aria-labelledby="relacionadas" className="mt-14 print:hidden">

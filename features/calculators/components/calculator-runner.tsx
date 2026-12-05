@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Calculator, RotateCcw, ShieldAlert } from "lucide-react";
+import { Calculator, CloudOff, RotateCcw, ShieldAlert } from "lucide-react";
 
 import type { FieldSpec } from "@/calculators/types";
+import type { LegalParameterSnapshot } from "@/types/legal-parameters";
 import { FormField } from "@/components/ui/form-field";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,12 @@ export type CalculatorRunnerProps = {
   defaultPeriod: string;
   disclaimer: string;
   initialResult: CalculatorRunResult | null;
+  /** Valores iniciales (por defecto o compartidos por URL). */
+  initialValues?: Record<string, string>;
+  /** Periodo inicial (por defecto el año actual o el compartido por URL). */
+  initialPeriod?: string;
+  /** Snapshot de parámetros de la página: permite calcular sin conexión. */
+  snapshot: LegalParameterSnapshot;
 };
 
 export function CalculatorRunner({
@@ -47,9 +54,16 @@ export function CalculatorRunner({
   defaultPeriod,
   disclaimer,
   initialResult,
+  initialValues,
+  initialPeriod,
+  snapshot,
 }: CalculatorRunnerProps) {
-  const [values, setValues] = useState<Values>(() => buildDefaultValues(fields));
-  const [period, setPeriod] = useState(defaultPeriod);
+  const startingValues = useMemo(
+    () => ({ ...buildDefaultValues(fields), ...(initialValues ?? {}) }),
+    [fields, initialValues],
+  );
+  const [values, setValues] = useState<Values>(startingValues);
+  const [period, setPeriod] = useState(initialPeriod ?? defaultPeriod);
   const [state, setState] = useState<CalculatorRunResult | null>(initialResult);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>(
@@ -58,6 +72,7 @@ export function CalculatorRunner({
       : {},
   );
   const [pending, setPending] = useState(false);
+  const [offlineFallback, setOfflineFallback] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
 
@@ -78,6 +93,7 @@ export function CalculatorRunner({
         if (id !== requestId.current) return;
 
         setState(response);
+        setOfflineFallback(false);
 
         if (!response.ok) {
           setFieldErrors(
@@ -88,14 +104,28 @@ export function CalculatorRunner({
           setFieldErrors({});
         }
       } catch {
-        if (id === requestId.current) {
-          setError("No se pudo calcular. Revisa tu conexión e inténtalo de nuevo.");
+        if (id !== requestId.current) return;
+
+        // Sin red: se calcula en el dispositivo con el snapshot de la página.
+        try {
+          const { computeOffline } = await import("../offline-compute");
+          const local = await computeOffline({ slug, values: nextValues, snapshot });
+          if (local) {
+            setState(local);
+            setOfflineFallback(true);
+            setError(null);
+            return;
+          }
+        } catch {
+          // Si el cálculo local tampoco está disponible, se muestra el error.
         }
+
+        setError("No se pudo calcular. Revisa tu conexión e inténtalo de nuevo.");
       } finally {
         if (id === requestId.current) setPending(false);
       }
     },
-    [slug],
+    [slug, snapshot],
   );
 
   const scheduleRun = useCallback(
@@ -133,12 +163,33 @@ export function CalculatorRunner({
 
   function reset() {
     if (timer.current) clearTimeout(timer.current);
-    const next = buildDefaultValues(fields);
-    setValues(next);
-    setPeriod(defaultPeriod);
+    setValues(startingValues);
+    setPeriod(initialPeriod ?? defaultPeriod);
     setFieldErrors({});
-    void run(next, defaultPeriod);
+    void run(startingValues, initialPeriod ?? defaultPeriod);
   }
+
+  /**
+   * Enlace compartible con el cálculo: los valores viajan como parámetros de URL
+   * (solo los que difieren de los iniciales). No se guarda nada en el servidor.
+   */
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const url = new URL(window.location.href);
+    const params = new URLSearchParams();
+
+    for (const field of fields) {
+      const value = (values[field.name] ?? "").trim();
+      const base = startingValues[field.name] ?? "";
+      if (value.length > 0 && value !== base) params.set(field.name, value);
+    }
+
+    if (period !== (initialPeriod ?? defaultPeriod)) params.set("periodo", period);
+
+    const qs = params.toString();
+    url.search = qs;
+    return url.toString();
+  }, [values, fields, startingValues, period, initialPeriod, defaultPeriod]);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -265,6 +316,17 @@ export function CalculatorRunner({
           </Alert>
         )}
 
+        {offlineFallback && resultSide && !blocked && (
+          <Alert className="mb-3 border-warning/40 bg-warning-soft text-warning-soft-foreground">
+            <CloudOff aria-hidden="true" />
+            <AlertDescription>
+              Sin conexión: el resultado se calculó en tu dispositivo con los
+              parámetros descargados. Al recuperar la red se recalcula con datos
+              actualizados.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {blocked && <BlockedResult reason={blocked.reason} missing={blocked.missingParams} />}
 
         {resultSide && !blocked && (
@@ -274,6 +336,7 @@ export function CalculatorRunner({
             plainText={resultSide.plainText}
             period={resultSide.period}
             parameterSources={resultSide.parameterSources}
+            shareUrl={shareUrl}
           />
         )}
       </div>

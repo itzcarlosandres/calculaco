@@ -89,6 +89,25 @@ todo el panel administrativo, multiplicando el riesgo de bloqueos de prerender.
 `proxy.ts`; se usa `proxy.ts` para headers de seguridad, CSP del panel, protección
 optimista de `/admin` y redirecciones 301/302 desde base de datos.
 
+**ADR-005 — Búsqueda en memoria con índice cacheado.** La búsqueda no usa
+`ILIKE` ni la extensión `unaccent`: se construye un índice de ~60 entradas
+(calculadoras, categorías, artículos y páginas), se cachea una hora con
+`unstable_cache` y se filtra en memoria con normalización sin tildes y sinónimos.
+Es más preciso y no exige privilegios de base de datos; si el catálogo creciera a
+miles de entradas, el paso siguiente es un índice `pg_trgm`/`tsvector`.
+
+**ADR-006 — Compartir cálculos solo por URL.** El enlace incluye únicamente los
+campos que difieren de los valores iniciales (`?monto=200000&periodo=2026`). El
+servidor valida y recalcula al abrir la página, y el canonical apunta a la URL
+limpia para evitar contenido duplicado. No se guarda ningún dato del usuario.
+
+**ADR-007 — PWA con cálculo local como respaldo.** El servidor sigue siendo la
+vía principal (parámetros frescos y registro de uso). El service worker cachea
+las páginas visitadas con su snapshot de parámetros; si la red falla, el runner
+importa un chunk aparte con los motores puros y calcula en el dispositivo. El
+motor es determinista, así que el resultado es el mismo que daría el servidor
+para ese snapshot. Se avisa en pantalla que se calculó sin conexión.
+
 ## 5. Datos
 
 - PostgreSQL 16 + Prisma 6. Esquema en `prisma/schema.prisma`, migraciones en

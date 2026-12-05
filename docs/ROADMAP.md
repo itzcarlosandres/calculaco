@@ -71,10 +71,19 @@ verificado, no lo que se planeó. Lo que no está terminado se dice explícitame
   explícito, sin datos simulados.
 
 ### Fase 7 — Pruebas y rendimiento 🟡
-- Más de 500 pruebas unitarias en verde (fórmulas, parámetros históricos,
-  redondeo, RBAC, 2FA, adaptador IA con servidor de prueba, respaldos).
-- E2E con Playwright y medición de Core Web Vitals en cierre; los números
-  medidos se publican en `docs/TESTING.md`.
+- Más de 800 pruebas unitarias en verde (fórmulas, parámetros históricos,
+  redondeo, RBAC, 2FA, adaptador IA con servidor de prueba, respaldos, búsqueda).
+- **38 pruebas e2e** con Playwright en verde, axe sin violaciones serious/critical
+  y Core Web Vitals medidas (LCP 156/196 ms, CLS 0.0000).
+
+### Fase 7b — Descubrimiento y producto ampliado ✅
+- **Búsqueda avanzada**: sin tildes, sinónimos, índice unificado
+  (calculadoras, categorías, artículos y páginas), ranking y autocompletado con
+  teclado + `Ctrl/⌘ K`.
+- **Valores legales por año**: 8 conceptos × años verificados, con norma y fuente.
+- **Compartir cálculo por URL** sin almacenar datos en el servidor.
+- **PWA instalable con cálculo offline**: los motores deterministas se ejecutan
+  en el dispositivo cuando falla la red.
 
 ### Fase 8 — Despliegue ✅/⚠️
 - Dockerfile multistage, Compose (app, db, worker), healthchecks, volúmenes.

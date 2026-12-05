@@ -169,6 +169,7 @@ export const siteConfig = {
       title: "Institucional",
       links: [
         { label: "Sobre nosotros", href: "/paginas/sobre-nosotros" },
+        { label: "Valores legales por año", href: "/valores-legales" },
         {
           label: "Metodología de cálculo",
           href: "/paginas/metodologia-de-calculo",

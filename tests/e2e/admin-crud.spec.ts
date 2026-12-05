@@ -110,17 +110,20 @@ test.describe("CRUD del panel administrativo (categorías)", () => {
       .first();
     await expect(editedRow).toContainText(CATEGORY_NAME_EDITED);
 
-    // El sitio público revalida la ruta al editar.
-    const publicAfterEdit = await page.goto(`/calculadoras/${CATEGORY_SLUG}`, {
-      waitUntil: "domcontentloaded",
-    });
-    expect(publicAfterEdit?.status()).toBe(200);
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: /categor[ií]a de prueba e2e editada/i,
-      }),
-    ).toBeVisible();
+    // El sitio público revalida la ruta al editar; el ISR puede tardar un
+    // instante en servir la versión nueva. Se reintenta con recarga.
+    await expect(async () => {
+      const publicAfterEdit = await page.goto(`/calculadoras/${CATEGORY_SLUG}`, {
+        waitUntil: "domcontentloaded",
+      });
+      expect(publicAfterEdit?.status()).toBe(200);
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: /categor[ií]a de prueba e2e editada/i,
+        }),
+      ).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30_000 });
 
     // ---------------------------------------------------------------
     // 4. Auditoría: una fila por mutación, con actor y before/after
