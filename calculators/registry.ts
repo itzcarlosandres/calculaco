@@ -7,6 +7,7 @@ import { financialCalculators } from "./financial/manifest";
 import { generalCalculators } from "./general/manifest";
 import { laborCalculators } from "./labor/manifest";
 import { laborCalculatorsB } from "./labor/manifest-b";
+import { laborCalculatorsC } from "./labor/manifest-c";
 import { taxCalculators } from "./tax/manifest";
 
 /**
@@ -20,6 +21,7 @@ import { taxCalculators } from "./tax/manifest";
 export const ALL_CALCULATORS: AnyCalculatorDefinition[] = [
   ...laborCalculators,
   ...laborCalculatorsB,
+  ...laborCalculatorsC,
   ...financialCalculators,
   ...taxCalculators,
   ...generalCalculators,

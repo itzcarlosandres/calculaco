@@ -33,6 +33,15 @@ export const CALCULATOR_ALIASES: Record<string, string[]> = {
     "recargo festivo",
   ],
   "salario-neto": ["sueldo neto", "salario neto", "neto", "descuentos", "nomina"],
+  "salud-y-pension": [
+    "salud",
+    "pension",
+    "aportes salud",
+    "aportes pension",
+    "seguridad social",
+    "ibc",
+    "planilla pila",
+  ],
   "salario-integral": ["salario integral", "integral", "factor prestacional"],
   "seguridad-social": [
     "aportes",

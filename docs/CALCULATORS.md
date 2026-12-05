@@ -130,11 +130,11 @@ enlace a la metodología. No se muestra una estimación alternativa.
 - Los fixtures de prueba son **hipótesis** de laboratorio: se rotulan como tales
   y no se presentan como valores oficiales.
 
-## 10. Catálogo (37 herramientas)
+## 10. Catálogo (38 herramientas)
 
 | Categoría | Herramientas |
 |---|---|
-| Laboral (15) | liquidación laboral, prima, cesantías, intereses de cesantías, vacaciones, horas extras, recargos nocturnos, recargos dominicales y festivos, salario neto, salario integral, seguridad social, incapacidades, indemnización por despido, valor de hora, aportes de independientes |
+| Laboral (16) | liquidación laboral, prima, cesantías, intereses de cesantías, vacaciones, horas extras, recargos nocturnos, recargos dominicales y festivos, salario neto, salario integral, seguridad social, incapacidades, indemnización por despido, valor de hora, aportes de independientes, salud y pensión |
 | Financiera (11) | préstamos, simulador de cuotas, interés simple, interés compuesto, conversor de tasas, ahorro, amortización, descuentos, porcentajes, rentabilidad, inflación |
 | Tributaria (5) | IVA, GMF (4x1000), UVT a pesos, pesos a UVT, retención en la fuente (solo escenarios verificados; bloqueada si la tabla no está corroborada) |
 | Herramientas (6) | edad, días entre fechas, días hábiles, festivos colombianos, conversor de unidades, regla de tres |

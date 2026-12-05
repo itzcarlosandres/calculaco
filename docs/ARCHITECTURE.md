@@ -70,7 +70,7 @@ storage/                    Datos locales (media, respaldos) — NO versionado
 
 **ADR-001 — Ejecución en servidor en lugar de cliente.** El plan inicial
 contemplaba ejecutar los motores en el navegador con un snapshot de parámetros
-embebido. Se descartó por: (a) enviar 37 motores al cliente sin necesidad,
+embebido. Se descartó por: (a) enviar 38 motores al cliente sin necesidad,
 (b) riesgo de parámetros obsoletos en HTML cacheado, (c) necesidad de una sola
 fuente de verdad para la resolución de vigencias. La latencia de una acción local
 es de milisegundos y no hay recarga de página.

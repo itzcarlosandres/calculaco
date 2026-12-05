@@ -8,7 +8,7 @@ verificado, no lo que se planeó. Lo que no está terminado se dice explícitame
 | 0 | Arquitectura, documentación, AGENTS.md, scaffold, esquema y migración | ✅ Completa |
 | 1 | Base de datos, autenticación y seguridad | ✅ Completa |
 | 2 | Sistema de diseño y frontend público | ✅ Completa (páginas de contenido en cierre) |
-| 3 | Motor de calculadoras y parámetros legales | ✅ Completa (37 herramientas) |
+| 3 | Motor de calculadoras y parámetros legales | ✅ Completa (38 herramientas) |
 | 4 | Panel administrativo y CMS | 🟡 Núcleo completo; CMS editorial en cierre |
 | 5 | Integración DeepSeek y AI Studio | 🟡 Implementada; **bloqueada por falta de API key** |
 | 6 | SEO, publicidad y analíticas | 🟡 SEO técnico y analítica interna; AdSense/GA4 apagados por falta de credenciales |
@@ -42,7 +42,7 @@ verificado, no lo que se planeó. Lo que no está terminado se dice explícitame
 - Home, calculadoras, categorías, blog, guías, búsqueda, institucionales y 404.
 
 ### Fase 3 — Calculadoras ✅
-- 37 herramientas: 15 laborales, 11 financieras, 5 tributarias, 6 de utilidad.
+- 38 herramientas: 16 laborales, 11 financieras, 5 tributarias, 6 de utilidad.
 - Ejecución en servidor con validación Zod, resolución de parámetros por fecha y
   bloqueo honesto cuando falta un valor verificado.
 - Página individual con formulario, resultado, desglose, gráficos, copiar,
@@ -73,7 +73,7 @@ verificado, no lo que se planeó. Lo que no está terminado se dice explícitame
 ### Fase 7 — Pruebas y rendimiento 🟡
 - Más de 800 pruebas unitarias en verde (fórmulas, parámetros históricos,
   redondeo, RBAC, 2FA, adaptador IA con servidor de prueba, respaldos, búsqueda).
-- **38 pruebas e2e** con Playwright en verde, axe sin violaciones serious/critical
+- **40 pruebas e2e** con Playwright en verde, axe sin violaciones serious/critical
   y Core Web Vitals medidas (LCP 156/196 ms, CLS 0.0000).
 
 ### Fase 7b — Descubrimiento y producto ampliado ✅

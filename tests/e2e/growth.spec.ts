@@ -137,3 +137,46 @@ test.describe("PWA", () => {
     expect(await offline.text()).toContain("Sin conexión");
   });
 });
+
+test.describe("Indicadores económicos y aportes a salud y pensión", () => {
+  test("la home muestra los indicadores con fuente y sin cifras inventadas", async ({
+    page,
+  }) => {
+    const response = await page.goto("/", { waitUntil: "domcontentloaded" });
+    expect(response?.status()).toBe(200);
+
+    const section = page.locator('section[aria-labelledby="indicadores"]');
+    await expect(section).toBeVisible();
+
+    // TRM, inflación anual, inflación mensual y UVT.
+    await expect(section.getByText(/Tasa representativa del mercado/i)).toBeVisible();
+    await expect(section.getByText(/Inflación anual/i)).toBeVisible();
+    await expect(section.getByText(/Inflación mensual/i)).toBeVisible();
+
+    // Cada tarjeta declara su fuente; los valores o el estado pendiente son reales.
+    await expect(section.getByText(/Fuente:/i).first()).toBeVisible();
+    expect(await section.getByText(/NaN|undefined|null/).count()).toBe(0);
+  });
+
+  test("la calculadora de salud y pensión calcula empleado e independiente", async ({
+    page,
+  }) => {
+    const response = await page.goto("/calculadoras/laboral/salud-y-pension", {
+      waitUntil: "domcontentloaded",
+    });
+    expect(response?.status()).toBe(200);
+
+    const result = page.locator('section[aria-labelledby="resultado-titulo"]');
+    await expect(result.getByText(/Descuento del empleado/i)).toBeVisible();
+    // Salario de ejemplo 3.000.000 con 4 % + 4 % = 240.000.
+    await expect(result.getByText(/\$\s?240\.000/).first()).toBeVisible();
+    // El desglose vive en su propia sección, fuera de la tarjeta de resultado.
+    await expect(page.getByText(/Base de cotización \(IBC\)/i).first()).toBeVisible();
+
+    // Cambia a independiente: la etiqueta del resultado se actualiza.
+    await page.locator("select#field-perfil").selectOption("independiente");
+    await expect(
+      result.getByText(/Aporte mensual a salud y pensión/i),
+    ).toBeVisible({ timeout: 20_000 });
+  });
+});

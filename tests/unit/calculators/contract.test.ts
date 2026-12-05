@@ -6,7 +6,7 @@ import { CALCULATOR_CATEGORIES } from "@/calculators/types";
 /**
  * Pruebas de contrato del catálogo completo.
  *
- * Verifican que las 37 calculadoras cumplan los requisitos documentados en
+ * Verifican que las 38 calculadoras cumplan los requisitos documentados en
  * docs/CALCULATORS.md: contenido editorial obligatorio, parámetros dentro del
  * catálogo congelado, slugs y claves únicas, y relacionadas resolubles.
  */
@@ -50,8 +50,8 @@ const FROZEN_PARAMETER_KEYS = new Set([
 const CATEGORY_SLUGS = new Set(CALCULATOR_CATEGORIES.map((category) => category.slug));
 
 describe("catálogo de calculadoras", () => {
-  it("contiene las 37 herramientas del encargo", () => {
-    expect(ALL_CALCULATORS.length).toBe(37);
+  it("contiene las 38 herramientas del encargo", () => {
+    expect(ALL_CALCULATORS.length).toBe(38);
   });
 
   it("no repite slugs ni claves de motor", () => {

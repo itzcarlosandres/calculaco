@@ -2,7 +2,12 @@ import { ExternalLink } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { formatCivilDate, formatCurrency, formatNumber2 } from "@/lib/format";
+import {
+  formatCivilDate,
+  formatCurrency,
+  formatCurrencyExact,
+  formatNumber2,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { safeHttpUrl } from "@/services/public/content.service";
 import type { PublicIndicator } from "@/repositories/content.repository";
@@ -15,14 +20,19 @@ import type { PublicIndicator } from "@/repositories/content.repository";
  * Nunca se publica una cifra estimada ni una fecha inventada.
  */
 
-function formatIndicatorValue(indicator: PublicIndicator): string | null {
+export function formatIndicatorValue(indicator: PublicIndicator): string | null {
   const value = indicator.latestValue?.value;
   if (!value) return null;
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return value;
 
   if (indicator.unit.includes("%")) return `${formatNumber2(numeric)} %`;
-  if (indicator.unit === "COP") return formatCurrency(numeric);
+  // La TRM se publica con dos decimales (COP por USD); los valores en pesos
+  // enteros se muestran sin decimales.
+  if (indicator.unit.includes("USD")) return formatCurrencyExact(numeric, 2);
+  if (indicator.unit === "COP" || indicator.unit.startsWith("COP")) {
+    return formatCurrency(numeric);
+  }
   return formatNumber2(numeric);
 }
 

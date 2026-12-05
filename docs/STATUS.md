@@ -6,20 +6,21 @@ bloqueado y por qué, y qué falta antes de una publicación real.
 ## 1. Resumen ejecutivo
 
 CalculaCO es una aplicación Next.js 16 + PostgreSQL funcional que compila,
-migra, siembra y arranca; sirve un sitio público con 37 calculadoras, un panel
+migra, siembra y arranca; sirve un sitio público con 38 calculadoras, un panel
 administrativo con 21 secciones, un CMS editorial, una cola de IA con worker y la
 infraestructura de despliegue y respaldos.
 
 **Lo verificado en esta máquina:**
 
+| Indicadores económicos | TRM, IPC mensual/anual y UVT con valores oficiales, fuente y fecha (actualizables con `pnpm indicators:update`) |
 | Verificación | Resultado |
 |---|---|
 | `pnpm exec tsc --noEmit` | 0 errores |
 | `pnpm exec eslint .` | 0 errores, 0 avisos |
-| `pnpm exec vitest run` | **798 pruebas en 76 archivos, en verde** |
-| `pnpm exec playwright test` | **38/38 en verde** (axe sin violaciones serious/critical) |
+| `pnpm exec vitest run` | **810 pruebas en 78 archivos, en verde** |
+| `pnpm exec playwright test` | **40/40 en verde** (axe sin violaciones serious/critical) |
 | Core Web Vitals medidas | LCP 156 ms (home) / 196 ms (calculadora); CLS 0.0000; INP aprox. 56 ms |
-| `pnpm build` | exitoso; 68+ rutas (37 calculadoras y 20 páginas de valores legales prerenderizadas) |
+| `pnpm build` | exitoso; 90+ rutas (38 calculadoras y 27 páginas de valores legales prerenderizadas) |
 | Servidor de producción (`next start` :3200) | home, blog, guías, categorías, búsqueda, páginas, contacto, calculadoras, sitemap y robots responden 200; `/admin` sin sesión responde 307 a `/login`; 404 correcta |
 | Migraciones + seed | aplicadas sobre `calculaco_dev`; seed idempotente ejecutado varias veces |
 | Respaldo y restauración | `pg_dump` real (58 KB, checksum verificado) y restauración con `pg_restore --list` (249 entradas) |
@@ -34,7 +35,7 @@ GA4, Search Console, SMTP y construcción/arranque de contenedores Docker.
 ### Site público
 Home con hero, buscador, populares, categorías, recientes, indicadores
 económicos (con estado «pendiente de actualización» cuando no hay valor
-verificado), guías, FAQ y beneficios; 37 calculadoras en
+verificado), guías, FAQ y beneficios; 38 calculadoras en
 `/calculadoras/{categoria}/{slug}` con resultado inicial renderizado en servidor,
 desglose, gráficos, copiar/imprimir/PDF, compartir, fórmulas, ejemplos, FAQ,
 fuentes, relacionadas y JSON-LD; blog con TOC y lectura estimada; guías;
@@ -53,7 +54,7 @@ buscador interno; páginas institucionales administrables; contacto; 404.
   página `/offline` y ejecución local del motor cuando falla la red.
 
 ### Calculadoras
-37 motores puros y deterministas con pruebas (laborales, financieras,
+38 motores puros y deterministas con pruebas (laborales, financieras,
 tributarias y de utilidad). Bloqueo honesto cuando falta un parámetro legal
 verificado. Redondeo HALF_UP documentado. Aritmética decimal.
 

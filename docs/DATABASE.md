@@ -118,7 +118,16 @@ Ver `docs/BACKUPS.md`. Resumen: `pg_dump` en formato custom comprimido, checksum
 SHA-256, registro en `BackupRecord`, retención configurable y almacenamiento
 fuera de `public/`.
 
-## 8. Estado actual
+## 8. Indicadores económicos
+
+`pnpm indicators:update` actualiza TRM (dataset de la Superintendencia Financiera en
+`datos.gov.co`), IPC mensual y anual (anexos XLSX del DANE) y UVT (desde el
+parámetro legal verificado). Cada valor queda en `EconomicIndicatorValue` con
+periodo, fuente y fecha de verificación, y la ejecución se registra en
+`AuditLog`. Requiere `openpyxl` en el intérprete de Python (`PYTHON_BIN` para
+apuntar a uno que lo tenga).
+
+## 9. Estado actual
 
 - Base de desarrollo `calculaco_dev` migrada y sembrada.
 - Base de pruebas `calculaco_test` para Playwright (se recrea desde el seed).

@@ -32,7 +32,7 @@ columna «Evidencia» describe lo que se comprobó realmente.
 - [x] `AGENTS.md` y documentación técnica completa.
 
 ### Calculadoras
-- [x] 37 motores registrados, slugs y claves únicos (prueba de contrato).
+- [x] 38 motores registrados, slugs y claves únicos (prueba de contrato).
 - [x] Cada motor con campos, esquema Zod, fórmulas, ejemplos, 3+ FAQ y fuentes.
 - [x] Bloqueo si un parámetro obligatorio falta o está pendiente.
 - [x] Redondeo HALF_UP probado con medio peso.
