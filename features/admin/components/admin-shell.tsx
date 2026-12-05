@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LogOut, Menu, Search } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -73,9 +73,12 @@ function NavList({
       {groups.map((group) => {
         return (
           <div key={group.key} className="mt-5 first:mt-2">
-            <p className="px-3 pb-2 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
-              {group.label}
-            </p>
+            <div className="flex items-center gap-2 px-2 pb-2">
+              <p className="text-caption font-semibold tracking-wide text-muted-foreground uppercase">
+                {group.label}
+              </p>
+              <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            </div>
             <ul className="grid gap-1">
               {group.items.map((item) => {
                 const active = isActivePath(pathname, item.href);
@@ -87,13 +90,15 @@ function NavList({
                       <span
                         aria-disabled="true"
                         title="Sección en construcción (otro módulo del proyecto)"
-                        className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-small text-muted-foreground opacity-70"
+                        className="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-small text-muted-foreground opacity-60"
                       >
-                        <AdminNavIconView
-                          name={item.icon}
-                          className="size-4 shrink-0"
-                        />
-                        <span className="flex-1">{item.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className="grid size-8 shrink-0 place-items-center rounded-lg border border-dashed border-border-strong/60"
+                        >
+                          <AdminNavIconView name={item.icon} className="size-4" />
+                        </span>
+                        <span className="flex-1 truncate">{item.label}</span>
                         <Badge variant="outline" className="text-caption">
                           Pronto
                         </Badge>
@@ -104,20 +109,30 @@ function NavList({
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-small font-medium transition-colors",
-                          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                          "group relative flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-small font-medium transition-colors",
+                          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none",
                           active
-                            ? "bg-accent text-accent-foreground"
-                            : "text-foreground hover:bg-muted",
+                            ? "bg-primary/5 text-primary"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
-                        <AdminNavIconView
-                          name={item.icon}
-                          className="size-4 shrink-0"
-                        />
-                        <span className="flex-1">{item.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-8 shrink-0 place-items-center rounded-lg border transition-colors",
+                            active
+                              ? "border-primary/25 bg-primary/10 text-primary"
+                              : "border-transparent bg-muted/70 text-muted-foreground group-hover:border-primary/15 group-hover:bg-primary/10 group-hover:text-primary",
+                          )}
+                        >
+                          <AdminNavIconView name={item.icon} className="size-4" />
+                        </span>
+                        <span className="flex-1 truncate">{item.label}</span>
                         {active ? (
-                          <ChevronRight aria-hidden="true" className="size-4" />
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary"
+                          />
                         ) : null}
                       </Link>
                     )}

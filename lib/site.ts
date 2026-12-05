@@ -16,6 +16,11 @@ export type NavItem = {
   href: string;
   /** Descripción corta para el menú móvil y los buscadores del sitio. */
   description?: string;
+  /**
+   * Clave del icono Lucide. Se resuelve en `components/layout/nav-icons.tsx`
+   * (mapa explícito para no arrastrar toda la librería al bundle).
+   */
+  icon?: string;
 };
 
 export type FooterColumn = {
@@ -66,11 +71,66 @@ export const siteConfig = {
   contactEmail: "contacto@calculaco.co",
   contactResponseTime: "Respondemos en un plazo máximo de 5 días hábiles.",
   navigation: [
-    { label: "Inicio", href: "/" },
-    { label: "Calculadoras", href: "/calculadoras" },
-    { label: "Categorías", href: "/categorias" },
-    { label: "Blog", href: "/blog" },
-    { label: "Guías", href: "/guias" },
+    {
+      label: "Inicio",
+      href: "/",
+      icon: "home",
+      description: "Herramientas gratuitas para Colombia",
+    },
+    {
+      label: "Calculadoras",
+      href: "/calculadoras",
+      icon: "calculator",
+      description: "Catálogo completo de herramientas",
+    },
+    {
+      label: "Categorías",
+      href: "/categorias",
+      icon: "layout-grid",
+      description: "Laboral, financiera, tributaria y utilidades",
+    },
+    {
+      label: "Blog",
+      href: "/blog",
+      icon: "newspaper",
+      description: "Análisis y novedades",
+    },
+    {
+      label: "Guías",
+      href: "/guias",
+      icon: "book-open",
+      description: "Explicaciones paso a paso",
+    },
+  ] satisfies NavItem[],
+  /**
+   * Categorías de calculadoras para el menú móvil y los accesos rápidos.
+   * Reflejan la taxonomía fija del producto (`calculators/types.ts`).
+   */
+  menuCategories: [
+    {
+      label: "Laboral",
+      href: "/calculadoras/laboral",
+      icon: "briefcase",
+      description: "Nómina, prestaciones y aportes",
+    },
+    {
+      label: "Financiera",
+      href: "/calculadoras/financiera",
+      icon: "landmark",
+      description: "Créditos, intereses y ahorro",
+    },
+    {
+      label: "Tributaria",
+      href: "/calculadoras/tributaria",
+      icon: "receipt",
+      description: "IVA, GMF, UVT y retenciones",
+    },
+    {
+      label: "Herramientas",
+      href: "/calculadoras/herramientas",
+      icon: "wrench",
+      description: "Fechas, unidades y conversiones",
+    },
   ] satisfies NavItem[],
   /** Acciones rápidas del header (además del buscador). */
   headerActions: {
