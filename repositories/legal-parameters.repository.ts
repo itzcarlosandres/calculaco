@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { buildSafeRead } from "@/lib/build-safe";
 import type {
   LegalParameterSnapshot,
   LegalParameterValue,
@@ -63,6 +64,9 @@ export function pickVersionForDate<T extends { validFrom: Date; validTo: Date | 
 }
 
 export async function findAllLegalParameters(): Promise<LegalParameterWithVersions[]> {
+  return buildSafeRead(
+    "findAllLegalParameters",
+    async () => {
   const rows = await prisma.legalParameter.findMany({
     orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { key: "asc" }],
     include: {
@@ -71,16 +75,25 @@ export async function findAllLegalParameters(): Promise<LegalParameterWithVersio
   });
 
   return rows as unknown as LegalParameterWithVersions[];
+},
+    [],
+  );
 }
 
 export async function findLegalParameterByKey(
   key: string,
 ): Promise<LegalParameterWithVersions | null> {
+  return buildSafeRead(
+    "findLegalParameterByKey",
+    async () => {
   const row = await prisma.legalParameter.findUnique({
     where: { key },
     include: { versions: { orderBy: { validFrom: "desc" } } },
   });
   return (row as unknown as LegalParameterWithVersions | null) ?? null;
+},
+    null,
+  );
 }
 
 /**
@@ -91,8 +104,14 @@ export async function findLegalParameterByKey(
 export async function buildLegalParameterSnapshot(
   asOf: string,
 ): Promise<LegalParameterSnapshot> {
+  return buildSafeRead(
+    "buildLegalParameterSnapshot",
+    async () => {
   const parameters = await findAllLegalParameters();
   return buildSnapshotFromRows(parameters, asOf);
+},
+    { asOf: asOf.slice(0, 10), periodLabel: asOf.slice(0, 4), values: {}, missingKeys: [] },
+  );
 }
 
 export function buildSnapshotFromRows(
@@ -142,6 +161,9 @@ export function buildSnapshotFromRows(
 
 /** Años con al menos una versión registrada (para el selector histórico). */
 export async function findAvailableParameterYears(): Promise<number[]> {
+  return buildSafeRead(
+    "findAvailableParameterYears",
+    async () => {
   const rows = await prisma.legalParameterVersion.findMany({
     select: { validFrom: true },
     orderBy: { validFrom: "desc" },
@@ -150,4 +172,7 @@ export async function findAvailableParameterYears(): Promise<number[]> {
   const years = new Set<number>();
   for (const row of rows) years.add(row.validFrom.getUTCFullYear());
   return [...years].sort((a, b) => b - a);
+},
+    [],
+  );
 }

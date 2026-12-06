@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { buildSafeRead } from "@/lib/build-safe";
 
 /**
  * Acceso a datos del catálogo público de calculadoras.
@@ -45,36 +46,57 @@ const calculatorSelect = {
 } as const;
 
 export async function findPublishedCalculators(): Promise<PublicCalculatorRow[]> {
+  return buildSafeRead(
+    "findPublishedCalculators",
+    async () => {
   return prisma.calculator.findMany({
     where: { status: "PUBLISHED", deletedAt: null },
     orderBy: [{ category: { order: "asc" } }, { order: "asc" }, { name: "asc" }],
     select: calculatorSelect,
   });
+},
+    [],
+  );
 }
 
 export async function findFeaturedCalculators(
   limit = 8,
 ): Promise<PublicCalculatorRow[]> {
+  return buildSafeRead(
+    "findFeaturedCalculators",
+    async () => {
   return prisma.calculator.findMany({
     where: { status: "PUBLISHED", deletedAt: null, featured: true },
     orderBy: [{ order: "asc" }, { name: "asc" }],
     take: limit,
     select: calculatorSelect,
   });
+},
+    [],
+  );
 }
 
 export async function findPublishedCalculatorBySlug(
   slug: string,
 ): Promise<PublicCalculatorRow | null> {
+  return buildSafeRead(
+    "findPublishedCalculatorBySlug",
+    async () => {
   return prisma.calculator.findFirst({
     where: { slug, status: "PUBLISHED", deletedAt: null },
     select: calculatorSelect,
   });
+},
+    null,
+  );
 }
 
 export async function findCalculatorsByCategorySlug(
   categorySlug: string,
 ): Promise<PublicCalculatorRow[]> {
+  return buildSafeRead(
+    "findCalculatorsByCategorySlug",
+    async () => {
   return prisma.calculator.findMany({
     where: {
       status: "PUBLISHED",
@@ -84,9 +106,15 @@ export async function findCalculatorsByCategorySlug(
     orderBy: [{ order: "asc" }, { name: "asc" }],
     select: calculatorSelect,
   });
+},
+    [],
+  );
 }
 
 export async function findCalculatorCategories() {
+  return buildSafeRead(
+    "findCalculatorCategories",
+    async () => {
   return prisma.category.findMany({
     where: { kind: "CALCULATOR", isActive: true },
     orderBy: { order: "asc" },
@@ -102,22 +130,34 @@ export async function findCalculatorCategories() {
       _count: { select: { calculators: true } },
     },
   });
+},
+    [],
+  );
 }
 
 export async function findPublishedCalculatorRoutes(): Promise<
   Array<{ slug: string; categorySlug: string }>
 > {
-  const rows = await prisma.calculator.findMany({
-    where: { status: "PUBLISHED", deletedAt: null },
-    select: { slug: true, category: { select: { slug: true } } },
-  });
-  return rows.map((row) => ({ slug: row.slug, categorySlug: row.category.slug }));
+  return buildSafeRead(
+    "findPublishedCalculatorRoutes",
+    async () => {
+      const rows = await prisma.calculator.findMany({
+        where: { status: "PUBLISHED", deletedAt: null },
+        select: { slug: true, category: { select: { slug: true } } },
+      });
+      return rows.map((row) => ({ slug: row.slug, categorySlug: row.category.slug }));
+    },
+    [],
+  );
 }
 
 /** Calculadoras publicadas relacionadas (excluye archivadas y borradas). */
 export async function findRelatedPublishedCalculators(
   calculatorId: string,
 ): Promise<PublicCalculatorRow[]> {
+  return buildSafeRead(
+    "findRelatedPublishedCalculators",
+    async () => {
   const rows = await prisma.calculatorRelated.findMany({
     where: {
       sourceId: calculatorId,
@@ -127,4 +167,7 @@ export async function findRelatedPublishedCalculators(
     select: { target: { select: calculatorSelect } },
   });
   return rows.map((row) => row.target);
+},
+    [],
+  );
 }

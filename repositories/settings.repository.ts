@@ -1,3 +1,4 @@
+import { buildSafeRead } from "@/lib/build-safe";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
@@ -23,8 +24,16 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 export async function getSettings(
   keys: readonly string[],
 ): Promise<Record<string, unknown>> {
-  const rows = await prisma.siteSetting.findMany({ where: { key: { in: [...keys] } } });
-  return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  return buildSafeRead(
+    "settings.getSettings",
+    async () => {
+      const rows = await prisma.siteSetting.findMany({
+        where: { key: { in: [...keys] } },
+      });
+      return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+    },
+    {},
+  );
 }
 
 export async function setSetting(

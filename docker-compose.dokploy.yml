@@ -1,0 +1,126 @@
+# CalculaCO — despliegue en Dokploy con Docker Compose.
+#
+# Alternativa al despliegue por aplicaciones separadas (recomendado y descrito
+# en docs/DOKPLOY.md). Aquí Dokploy construye la imagen desde este Dockerfile y
+# orquesta los servicios.
+#
+# Diferencias con `docker-compose.yml` (uso local/VPS):
+# - NO usa `env_file`: Dokploy inyecta las variables del proyecto.
+# - La base de datos es un servicio PostgreSQL de Dokploy (o externo) y llega en
+#   `DATABASE_URL`. Para incluir Postgres en este compose, añade el servicio `db`
+#   del `docker-compose.yml` y usa `db:5432` como host.
+# - No publica puertos en el host: Dokploy enruta el dominio al puerto 3000.
+#
+# Variables requeridas en el proyecto de Dokploy:
+#   DATABASE_URL, AUTH_SECRET, APP_ENCRYPTION_KEY, NEXT_PUBLIC_SITE_URL,
+#   REVALIDATE_SECRET. Opcionales: AUTH_URL, INDICATOR_REFRESH_SECRET,
+#   TRM_MAX_AGE_HOURS, MAIL_*, SMTP_*, GA4_MEASUREMENT_ID, ADSENSE_*.
+#
+# El build de la imagen NO necesita base de datos: las páginas se regeneran al
+# arrancar mediante /api/revalidate (ver entrypoint).
+
+name: calculaco
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # Debe ser `runner` (imagen por defecto de este Dockerfile).
+      target: runner
+      args:
+        # NEXT_PUBLIC_* se incrusta en el bundle: URL pública real y definitiva.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?define NEXT_PUBLIC_SITE_URL}
+    image: calculaco-app:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      TZ: ${TZ:-America/Bogota}
+      DATABASE_URL: ${DATABASE_URL:?define DATABASE_URL}
+      AUTH_SECRET: ${AUTH_SECRET:?define AUTH_SECRET}
+      AUTH_URL: ${AUTH_URL:-}
+      AUTH_TRUST_HOST: "true"
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?define APP_ENCRYPTION_KEY}
+      APP_ENCRYPTION_KEY_PREVIOUS: ${APP_ENCRYPTION_KEY_PREVIOUS:-}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      INDICATOR_REFRESH_SECRET: ${INDICATOR_REFRESH_SECRET:-}
+      TRM_MAX_AGE_HOURS: ${TRM_MAX_AGE_HOURS:-6}
+      MEDIA_ROOT: /app/storage/media
+      BACKUP_ROOT: /app/storage/backups
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-console}
+      MAIL_FROM: ${MAIL_FROM:-CalculaCO <no-reply@calculaco.co>}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
+      ADSENSE_ENABLED: ${ADSENSE_ENABLED:-false}
+      ADSENSE_PUBLISHER_ID: ${ADSENSE_PUBLISHER_ID:-}
+    volumes:
+      - storage_media:/app/storage/media
+      - storage_backups:/app/storage/backups
+      - next_cache:/app/.next/cache
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?define NEXT_PUBLIC_SITE_URL}
+    image: calculaco-worker:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-America/Bogota}
+      DATABASE_URL: ${DATABASE_URL:?define DATABASE_URL}
+      AUTH_SECRET: ${AUTH_SECRET:?define AUTH_SECRET}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?define APP_ENCRYPTION_KEY}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      MEDIA_ROOT: /app/storage/media
+      BACKUP_ROOT: /app/storage/backups
+      PG_DUMP_BIN: pg_dump
+      PG_RESTORE_BIN: pg_restore
+      PYTHON_BIN: python3
+      AI_WORKER_CONCURRENCY: ${AI_WORKER_CONCURRENCY:-1}
+    command: ["sh", "-c", "pnpm exec prisma migrate deploy && exec pnpm worker"]
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - storage_media:/app/storage/media
+      - storage_backups:/app/storage/backups
+    healthcheck:
+      test: ["CMD", "node", "scripts/healthcheck-worker.mjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  storage_media:
+    name: calculaco-storage-media
+  storage_backups:
+    name: calculaco-storage-backups
+  next_cache:
+    name: calculaco-next-cache

@@ -96,6 +96,24 @@ de IVA `$ 119.000` renderizado en servidor, JSON-LD parseable, sitemap sin
 - Salvaguardas: sin `--yes` no restaura; checksum incorrecto falla; ruta fuera de
   `BACKUP_ROOT` rechazada.
 
+## 5b. Build de imagen Docker sin base de datos (Dokploy)
+
+El `next build` dentro de la imagen se ejecuta **sin PostgreSQL**. Verificación
+real (simulando el contenedor):
+
+```bash
+DATABASE_URL="postgresql://build:build@127.0.0.1:5999/calc?connect_timeout=1" pnpm build
+# exit 0 · "Compiled successfully" · páginas prerenderizadas con datos vacíos
+# warnings esperados: "Build sin base de datos: … devuelve valor vacío"
+```
+
+Las páginas se regeneran al arrancar el contenedor: el entrypoint llama a
+`POST /api/revalidate` (protegido con `REVALIDATE_SECRET`) y precalienta `/`,
+`/calculadoras`, `/valores-legales`, `/blog` y `/sitemap.xml`.
+Arranque con base real: verificado con `pnpm start` + `POST /api/revalidate` (200 con secreto, 401 sin él).
+
+**Artefacto standalone (lo que ejecuta el contenedor)**: ejecutado desde.next/standalone con variables reales → `/api/health` 200 (`database: ok`), home 200 con contenido, calculadora 200 y `/api/revalidate` 401 sin secreto.
+
 ## 6. Cómo ejecutar cada suite
 
 ```bash

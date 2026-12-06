@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { buildSafeRead } from "@/lib/build-safe";
 
 import { prisma } from "@/lib/db";
 import type { PublicCalculatorRow } from "@/repositories/calculators.repository";
@@ -165,7 +166,13 @@ function mapSummary(
 export async function countPublishedArticles(
   options: { guideOnly?: boolean } = {},
 ): Promise<number> {
+  return buildSafeRead(
+    "countPublishedArticles",
+    async () => {
   return prisma.article.count({ where: publishedArticleWhere(options) });
+},
+    0,
+  );
 }
 
 export async function findPublishedArticles(input: {
@@ -173,6 +180,9 @@ export async function findPublishedArticles(input: {
   offset?: number;
   guideOnly?: boolean;
 }): Promise<PublicArticleSummary[]> {
+  return buildSafeRead(
+    "findPublishedArticles",
+    async () => {
   const rows = await prisma.article.findMany({
     where: publishedArticleWhere({ guideOnly: input.guideOnly }),
     select: PUBLIC_ARTICLE_SELECT,
@@ -181,6 +191,9 @@ export async function findPublishedArticles(input: {
     skip: Math.max(0, input.offset ?? 0),
   });
   return rows.map(mapSummary);
+},
+    [],
+  );
 }
 
 function articleSearchWhere(
@@ -204,6 +217,9 @@ export async function searchPublishedArticles(
   query: string,
   options: { limit: number; guideOnly?: boolean },
 ): Promise<PublicArticleSummary[]> {
+  return buildSafeRead(
+    "searchPublishedArticles",
+    async () => {
   const trimmed = query.trim();
   if (trimmed === "") return [];
   const rows = await prisma.article.findMany({
@@ -213,29 +229,47 @@ export async function searchPublishedArticles(
     take: Math.max(0, Math.min(options.limit, 100)),
   });
   return rows.map(mapSummary);
+},
+    [],
+  );
 }
 
 export async function countPublishedArticlesMatching(
   query: string,
   options: { guideOnly?: boolean } = {},
 ): Promise<number> {
+  return buildSafeRead(
+    "countPublishedArticlesMatching",
+    async () => {
   const trimmed = query.trim();
   if (trimmed === "") return 0;
   return prisma.article.count({ where: articleSearchWhere(trimmed, options) });
+},
+    0,
+  );
 }
 
 export async function findPublishedArticleSlugs(): Promise<string[]> {
+  return buildSafeRead(
+    "findPublishedArticleSlugs",
+    async () => {
   const rows = await prisma.article.findMany({
     where: PUBLIC_ARTICLE_WHERE,
     select: { slug: true },
     orderBy: { publishedAt: "desc" },
   });
   return rows.map((row) => row.slug);
+},
+    [],
+  );
 }
 
 export async function findPublishedArticleBySlug(
   slug: string,
 ): Promise<PublicArticleDetail | null> {
+  return buildSafeRead(
+    "findPublishedArticleBySlug",
+    async () => {
   const row = await prisma.article.findFirst({
     where: { ...PUBLIC_ARTICLE_WHERE, slug },
     select: {
@@ -294,22 +328,31 @@ export async function findPublishedArticleBySlug(
     featuredMedia: row.featuredMedia,
     calculatorLinks: row.calculatorLinks,
   };
+},
+    null,
+  );
 }
 
 export async function findArticleTaxonomy(
   articleId: string,
 ): Promise<{ categoryId: string | null; tagIds: string[] }> {
-  const row = await prisma.article.findUnique({
-    where: { id: articleId },
-    select: {
-      categoryId: true,
-      tags: { select: { tagId: true } },
+  return buildSafeRead(
+    "findArticleTaxonomy",
+    async () => {
+      const row = await prisma.article.findUnique({
+        where: { id: articleId },
+        select: {
+          categoryId: true,
+          tags: { select: { tagId: true } },
+        },
+      });
+      return {
+        categoryId: row?.categoryId ?? null,
+        tagIds: (row?.tags ?? []).map((entry) => entry.tagId),
+      };
     },
-  });
-  return {
-    categoryId: row?.categoryId ?? null,
-    tagIds: (row?.tags ?? []).map((entry) => entry.tagId),
-  };
+    { categoryId: null, tagIds: [] },
+  );
 }
 
 /** Artículos publicados relacionados: misma categoría o etiquetas compartidas. */
@@ -319,6 +362,9 @@ export async function findRelatedPublishedArticles(input: {
   tagIds: readonly string[];
   limit: number;
 }): Promise<PublicArticleSummary[]> {
+  return buildSafeRead(
+    "findRelatedPublishedArticles",
+    async () => {
   const relatedFilters: Prisma.ArticleWhereInput[] = [];
   if (input.categoryId) relatedFilters.push({ categoryId: input.categoryId });
   if (input.tagIds.length > 0) {
@@ -339,36 +385,45 @@ export async function findRelatedPublishedArticles(input: {
     take: Math.max(1, Math.min(input.limit, 12)),
   });
   return rows.map(mapSummary);
+},
+    [],
+  );
 }
 
 /** Categorías de blog con su número de artículos publicados (para filtros). */
 export async function findEditorialCategories(): Promise<
   Array<PublicArticleTaxonomyItem & { description: string | null; articleCount: number }>
 > {
-  const rows = await prisma.category.findMany({
-    where: { kind: "BLOG", isActive: true },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      description: true,
-      _count: {
+  return buildSafeRead(
+    "findEditorialCategories",
+    async () => {
+      const rows = await prisma.category.findMany({
+        where: { kind: "BLOG", isActive: true },
         select: {
-          articles: {
-            where: { status: "PUBLISHED", deletedAt: null, publishedAt: { not: null } },
+          id: true,
+          slug: true,
+          name: true,
+          description: true,
+          _count: {
+            select: {
+              articles: {
+                where: { status: "PUBLISHED", deletedAt: null, publishedAt: { not: null } },
+              },
+            },
           },
         },
-      },
+        orderBy: [{ order: "asc" }, { name: "asc" }],
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        description: row.description,
+        articleCount: row._count.articles,
+      }));
     },
-    orderBy: [{ order: "asc" }, { name: "asc" }],
-  });
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    description: row.description,
-    articleCount: row._count.articles,
-  }));
+    [],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -394,28 +449,46 @@ const PUBLIC_PAGE_WHERE: Prisma.PageWhereInput = {
 };
 
 export async function findPublishedPages(): Promise<PublicPage[]> {
+  return buildSafeRead(
+    "findPublishedPages",
+    async () => {
   return prisma.page.findMany({
     where: PUBLIC_PAGE_WHERE,
     select: PUBLIC_PAGE_SELECT,
     orderBy: { title: "asc" },
   });
+},
+    [],
+  );
 }
 
 export async function findPublishedPageBySlug(
   slug: string,
 ): Promise<PublicPage | null> {
+  return buildSafeRead(
+    "findPublishedPageBySlug",
+    async () => {
   return prisma.page.findFirst({
     where: { ...PUBLIC_PAGE_WHERE, slug },
     select: PUBLIC_PAGE_SELECT,
   });
+},
+    null,
+  );
 }
 
 export async function findPublishedPageSlugs(): Promise<string[]> {
+  return buildSafeRead(
+    "findPublishedPageSlugs",
+    async () => {
   const rows = await prisma.page.findMany({
     where: PUBLIC_PAGE_WHERE,
     select: { slug: true },
   });
   return rows.map((row) => row.slug);
+},
+    [],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -423,6 +496,9 @@ export async function findPublishedPageSlugs(): Promise<string[]> {
 // ---------------------------------------------------------------------------
 
 export async function findActiveIndicators(): Promise<PublicIndicator[]> {
+  return buildSafeRead(
+    "findActiveIndicators",
+    async () => {
   const rows = await prisma.economicIndicator.findMany({
     where: { isActive: true },
     select: {
@@ -467,6 +543,9 @@ export async function findActiveIndicators(): Promise<PublicIndicator[]> {
         : null,
     };
   });
+},
+    [],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -507,6 +586,9 @@ export async function searchPublishedCalculators(
   query: string,
   limit = 20,
 ): Promise<PublicCalculatorRow[]> {
+  return buildSafeRead(
+    "searchPublishedCalculators",
+    async () => {
   const trimmed = query.trim();
   if (trimmed === "") return [];
   return prisma.calculator.findMany({
@@ -515,14 +597,23 @@ export async function searchPublishedCalculators(
     orderBy: [{ order: "asc" }, { name: "asc" }],
     take: Math.max(0, Math.min(limit, 100)),
   });
+},
+    [],
+  );
 }
 
 export async function countPublishedCalculatorsMatching(
   query: string,
 ): Promise<number> {
+  return buildSafeRead(
+    "countPublishedCalculatorsMatching",
+    async () => {
   const trimmed = query.trim();
   if (trimmed === "") return 0;
   return prisma.calculator.count({ where: calculatorSearchWhere(trimmed) });
+},
+    0,
+  );
 }
 
 // ---------------------------------------------------------------------------

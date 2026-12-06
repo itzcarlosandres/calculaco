@@ -101,7 +101,7 @@ periodos. **No se entrega ninguna cifra estimada.**
 | Google Analytics 4 | Configurable, **apagado** | `GA4_MEASUREMENT_ID` y consentimiento |
 | Search Console | Verificación por metaetiqueta | Credenciales OAuth o cuenta de servicio para leer la API |
 | Correo (SMTP) | Transporte `console` en desarrollo | `SMTP_HOST/PORT/USER/PASSWORD` para envíos reales (reset de contraseña, comentarios) |
-| Docker | Archivos entregados y validados por inspección | Docker no está instalado: no se ejecutó `docker build` ni `docker compose up` |
+| Docker / Dokploy | Dockerfile multistage y `docker-compose.dokploy.yml` listos; guía en `docs/DOKPLOY.md` | Docker no está instalado: no se ejecutó `docker build`. Sí se verificó el punto crítico: **el build funciona sin base de datos** (`lib/build-safe.ts`) y la revalidación/recalentado al arrancar |
 
 ## 5. Pendientes conocidos (no bloqueantes del desarrollo)
 

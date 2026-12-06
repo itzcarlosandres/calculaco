@@ -3,6 +3,7 @@ import {
   LEGAL_VALUE_PAGES,
   type LegalValuePageDefinition,
 } from "@/features/legal-values/parameters";
+import { buildSafeRead } from "@/lib/build-safe";
 import { prisma } from "@/lib/db";
 
 /**
@@ -82,7 +83,10 @@ function pickCurrent(
 }
 
 async function loadPages(): Promise<LegalValuePageView[]> {
-  const rows = await prisma.legalParameter.findMany({
+  return buildSafeRead(
+    "legal-values.loadPages",
+    async () => {
+      const rows = await prisma.legalParameter.findMany({
     where: { key: { in: LEGAL_VALUE_PARAMETER_KEYS } },
     include: { versions: { orderBy: { validFrom: "desc" } } },
   });
@@ -104,6 +108,9 @@ async function loadPages(): Promise<LegalValuePageView[]> {
       },
     ];
   }).sort((a, b) => a.definition.sortOrder - b.definition.sortOrder);
+    },
+    [],
+  );
 }
 
 /** Listado de todos los valores documentados (cacheable con ISR en la página). */

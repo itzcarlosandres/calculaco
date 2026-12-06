@@ -127,7 +127,7 @@ services:
       - storage_backups:/app/storage/backups
     # El worker no expone HTTP: comprueba que el proceso `worker/index.ts` siga vivo.
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'worker/index.ts' > /dev/null"]
+      test: ["CMD", "node", "scripts/healthcheck-worker.mjs"]
       interval: 30s
       timeout: 5s
       retries: 3

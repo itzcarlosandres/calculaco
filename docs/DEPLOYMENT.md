@@ -13,6 +13,11 @@ Compose, un VPS con systemd + nginx y las diferencias entre paneles de despliegu
 
 ## Arquitectura de despliegue
 
+> **Dokploy**: guía dedicada paso a paso en [docs/DOKPLOY.md](./DOKPLOY.md)
+> (aplicación web + worker + base de datos, volúmenes, dominio, cron y
+> comprobación de despliegue). También existe docker-compose.dokploy.yml como
+> alternativa de despliegue por Compose.
+
 ```
 Internet
    │  HTTPS (443)
@@ -74,6 +79,13 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"  # A
 ```
 
 ## Construcción de la imagen
+
+El build **no necesita base de datos**: 
+ext build tolera la ausencia de
+PostgreSQL mediante lib/build-safe.ts (las páginas se generan vacías). Al
+arrancar, el entrypoint aplica migraciones y llama a /api/revalidate para
+regenerar el contenido real. Evidence: DATABASE_URL inalcanzable → pnpm build
+termina en verde (contrastado en docs/TESTING.md).
 
 ```bash
 # Imagen de la aplicación (stage runner)
