@@ -1,0 +1,29 @@
+# Nixpacks — respaldo si Dokploy compila con el tipo "Nixpacks".
+#
+# La vía recomendada es el Dockerfile (multi-stage, migraciones automáticas,
+# revalidación, healthcheck y usuario no root). Nixpacks por defecto elige
+# Node 18 + pnpm 9, insuficientes para Next.js 16; este archivo fija versiones
+# correctas y ejecuta migraciones al arrancar.
+#
+# En Dokploy: Application → Settings → Build Type → Dockerfile (recomendado)
+# o, si se mantiene Nixpacks, este archivo se aplica automáticamente.
+
+[phases.setup]
+nixPkgs = ["nodejs_22", "openssl"]
+
+[phases.install]
+cmds = [
+  # pnpm 11 fijado: evita el pnpm 9 que inyecta Nixpacks.
+  "npm install -g pnpm@11.13.0",
+  # DevDependencies necesarias para `next build` (TypeScript, Tailwind).
+  "NODE_ENV=development pnpm install --frozen-lockfile",
+]
+
+[phases.build]
+cmds = [
+  "pnpm exec prisma generate",
+  "pnpm build",
+]
+
+[start]
+cmd = "pnpm exec prisma migrate deploy && pnpm start"
