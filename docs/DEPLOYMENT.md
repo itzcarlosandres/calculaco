@@ -13,6 +13,8 @@ Compose, un VPS con systemd + nginx y las diferencias entre paneles de despliegu
 
 ## Arquitectura de despliegue
 
+> **cPanel**: guía dedicada en [docs/CPANEL.md](./CPANEL.md) (build sin variables, arranque, migraciones y revalidación).
+>
 > **Dokploy**: guía dedicada paso a paso en [docs/DOKPLOY.md](./DOKPLOY.md)
 > (aplicación web + worker + base de datos, volúmenes, dominio, cron y
 > comprobación de despliegue). También existe docker-compose.dokploy.yml como

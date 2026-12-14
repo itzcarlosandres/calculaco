@@ -4,8 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3200",
+    "prebuild": "prisma generate",
     "build": "next build",
-    "start": "next start --port 3200",
+    "start": "next start",
+    "start:dev": "next start --port 3200",
+    "start:prod": "prisma migrate deploy && next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -22,6 +25,7 @@
     "backup": "tsx scripts/backup.ts",
     "restore": "tsx scripts/restore.ts",
     "indicators:update": "node scripts/update-indicators.mjs",
+    "revalidate": "node scripts/revalidate-deploy.mjs",
     "verify": "node scripts/verify.mjs",
     "env:init": "node scripts/generate-dev-env.mjs"
   },

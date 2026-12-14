@@ -155,6 +155,7 @@ política de retención y evidencia de las pruebas reales:
 ## Despliegue
 
 - **Dokploy** (recomendado para producción): ver [docs/DOKPLOY.md](docs/DOKPLOY.md).
+- **cPanel**: ver [docs/CPANEL.md](docs/CPANEL.md).
 - Docker Compose local/VPS: docker compose up -d --build con docker-compose.yml.
 
 ### Docker Compose (recomendado)

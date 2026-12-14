@@ -55,13 +55,49 @@ const serverSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverSchema>;
 
+/**
+ * Marcadores SOLO para `next build`.
+ *
+ * Algunos despliegues (cPanel, Dokploy sin build args) compilan sin variables de
+ * entorno. La app no debe romperse en la fase de recolección de páginas: se usan
+ * valores de marcador para compilar y el runtime sigue siendo estricto (si falta
+ * una credencial real, el proceso falla al primer uso con un mensaje claro).
+ */
+const BUILD_PLACEHOLDERS = {
+  DATABASE_URL:
+    "postgresql://build:build@127.0.0.1:5432/calculaco_build?schema=public",
+  AUTH_SECRET: "build-only-placeholder-not-a-real-secret-0000000000",
+  APP_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+} as const;
+
+function isBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
 let cached: ServerEnv | null = null;
 
 export function serverEnv(): ServerEnv {
   if (cached) return cached;
 
   const parsed = serverSchema.safeParse(process.env);
+
   if (!parsed.success) {
+    if (isBuildPhase()) {
+      const patched = serverSchema.safeParse({
+        ...BUILD_PLACEHOLDERS,
+        ...process.env,
+      });
+
+      if (patched.success) {
+        console.warn(
+          "[env] Build sin variables de entorno completas: se usan marcadores solo para compilar. " +
+            "Configura DATABASE_URL, AUTH_SECRET y APP_ENCRYPTION_KEY en el runtime.",
+        );
+        cached = patched.data;
+        return cached;
+      }
+    }
+
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join(".") || "(raíz)"}: ${issue.message}`)
       .join("; ");
