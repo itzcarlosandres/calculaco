@@ -53,7 +53,10 @@ RUN corepack enable \
  && corepack prepare pnpm@11.13.0 --activate
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+# NODE_ENV=development garantiza instalar también devDependencies aunque el
+# builder de Dokploy/CI exporte NODE_ENV=production: `next build` necesita
+# TypeScript, Tailwind y las herramientas de compilación.
+RUN NODE_ENV=development pnpm install --frozen-lockfile
 
 # ---------------------------------------------------------------------------
 # builder — cliente Prisma + compilación de Next
